@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comic Page Animation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@700&family=Nunito:wght@700;800&display=block" rel="stylesheet">
+<style>
+  html,body{margin:0;background:#1b1b1f;color:#eee;font:14px/1.4 system-ui,-apple-system,sans-serif}
+  #wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px}
+  canvas{max-width:96vw;max-height:78vh;box-shadow:0 6px 30px #0008;background:#000}
+  #bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:960px;width:100%}
+  #bar input[type=range]{flex:1;min-width:160px}
+  button{background:#f4c430;color:#111;border:0;border-radius:6px;padding:7px 14px;font-weight:700;cursor:pointer}
+  button.ghost{background:#333;color:#eee}
+  button:disabled{opacity:.5;cursor:default}
+  #status{min-height:1.4em;color:#bbb;text-align:center;max-width:900px}
+  #drop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000c;font-size:28px;color:#f4c430;z-index:5}
+</style>
+<!-- spec.js sets window.COMIC; images.js (optional) sets window.COMIC_IMAGES -->
+<script src="spec.js"></script>
+<script src="images.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="bar">
+    <button id="play">Play</button>
+    <button id="restart" class="ghost">Restart</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Timeline">
+    <span id="time">0.0s</span>
+    <button id="export">Export video</button>
+  </div>
+  <div id="status"></div>
+</div>
+<div id="drop">Drop your page image</div>
+<script>
+(() => {
+const S = window.COMIC || {};
+const FORMATS = {'9:16':[1080,1920],'16:9':[1920,1080],'1:1':[1080,1080],'4:5':[1080,1350]};
+const [W,H] = FORMATS[S.format] || FORMATS['9:16'];
+const THEMES = {
+  paper:{bg:'#f3ead7', dots:'rgba(120,90,40,0.10)', text:'#16130f', sub:'#6b5f4f', accent:'#e2382b', ink:'#141210', panelFill:'#fbfaf6', label:'#9a9184', dim:'rgba(24,18,12,0.62)'},
+  dark: {bg:'#17171c', dots:'rgba(255,255,255,0.05)', text:'#f5f1e8', sub:'#a9a39a', accent:'#f4c430', ink:'#141210', panelFill:'#fbfaf6', label:'#9a9184', dim:'rgba(0,0,0,0.68)'}
+};
+const T = Object.assign({}, THEMES[S.theme] || THEMES.paper, S.accent ? {accent:S.accent} : {});
+const FONT_TITLE = '"Bangers", Impact, sans-serif';
+const FONT_TEXT = '"Nunito", system-ui, sans-serif';
+const FONT_LETTER = '"Comic Neue", "Comic Sans MS", sans-serif';
+
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const status = m => { $('status').textContent = m || ''; };
+
+const side = W > H;
+const VIEW = side ? {x:60, y:60, w:W*0.56, h:H-120} : {x:50, y:50, w:W-100, h:H*0.68};
+const TEXT = side ? {x:W*0.56+120, y:90, w:W*0.44-190, h:H-180} : {x:80, y:H*0.68+80, w:W-160, h:H*0.32-140};
+
+// ---------- helpers ----------
+const clamp = (x,a=0,b=1) => Math.max(a, Math.min(b, x));
+const ease = k => k<.5 ? 4*k*k*k : 1-Math.pow(-2*k+2,3)/2;
+const backOut = k => { const c1=1.70158, c3=c1+1; return 1 + c3*Math.pow(k-1,3) + c1*Math.pow(k-1,2); };
+const lerp = (a,b,k) => a+(b-a)*k;
+const words = s => String(s||'').split(/\s+/).filter(Boolean).length;
+const basename = s => String(s).split(/[\\/]/).pop();
+
+function wrap(text, maxW){
+  const out = [];
+  for (const para of String(text).split('\n')) {
+    let line = '';
+    for (const w of para.split(/\s+/).filter(Boolean)) {
+      const test = line ? line+' '+w : w;
+      if (ctx.measureText(test).width > maxW && line) { out.push(line); line = w; } else line = test;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function fit(text, font, maxSize, minSize, w, h, lineH){
+  let size = maxSize, lines;
+  for (; size >= minSize; size -= 2) {
+    ctx.font = font.replace('{s}', size);
+    lines = wrap(text, w);
+    if (lines.length*size*lineH <= h) break;
+  }
+  return {size: Math.max(size, minSize), lines};
+}
+
+// ---------- page + panels ----------
+let img = null, tainted = false;
+let PW = 1000, PH = 1000/(S.pageAspect || 6.625/10.25);
+let boxes = [], panels = [], steps = [], DURATION = 1;
+
+function gridBoxes(){
+  const g = S.grid; if (!g || !g.length) return [];
+  const rh = S.rowHeights || g.map(()=>1);
+  const aspect = PW/PH, m = S.margin ?? 0.06, gut = S.gutter ?? 0.025;
+  const mx = m, my = m*aspect, gx = gut, gy = gut*aspect;
+  const totalH = 1 - 2*my - gy*(g.length-1);
+  const sumH = rh.reduce((a,b)=>a+b, 0);
+  const out = []; let y = my;
+  g.forEach((row, r) => {
+    const cols = Array.isArray(row) ? row : Array(row).fill(1);
+    const h = totalH*(rh[r]??1)/sumH;
+    const free = 1 - 2*mx - gx*(cols.length-1), sumW = cols.reduce((a,b)=>a+b, 0);
+    let x = mx;
+    cols.forEach(cw => { const w = free*cw/sumW; out.push([x, y, w, h]); x += w+gx; });
+    y += h+gy;
+  });
+  return out;
+}
+const px = b => [b[0]*PW, b[1]*PH, b[2]*PW, b[3]*PH];
+
+const MOVE = 0.9;
+function build(){
+  const gb = gridBoxes();
+  panels = (S.panels||[]).map((p,i) => Object.assign({}, p, {box: p.box || gb[i] || [0.1,0.1,0.8,0.3]}));
+  boxes = gb.slice();
+  panels.forEach((p,i) => { if (S.panels[i].box || i >= gb.length) boxes.push(p.box); });
+  steps = []; let t = 0;
+  const intro = S.introHold ?? (S.title ? 3.2 : 2);
+  steps.push({type:'intro', t0:0, t1:intro}); t = intro;
+  panels.forEach((p,i) => {
+    const nb = (p.balloons||[]).length;
+    const read = Math.max(2.4, 1.3 + words(p.caption)*0.3 + nb*0.45);
+    const d = MOVE + (p.hold ?? read);
+    steps.push({type:'panel', i, t0:t, t1:t+d}); t += d;
+  });
+  const outro = S.outro?.hold ?? (S.outro ? 4 : 2.4);
+  steps.push({type:'outro', t0:t, t1:t+outro}); t += outro;
+  DURATION = t;
+}
+
+// ---------- camera ----------
+function camFor(r, pad){
+  const s = Math.min(VIEW.w/(r[2]*(1+pad)), VIEW.h/(r[3]*(1+pad)));
+  return {cx:r[0]+r[2]/2, cy:r[1]+r[3]/2, s};
+}
+const fullCam = () => camFor([0,0,PW,PH], 0.05);
+function panelCam(i){
+  const c = camFor(px(panels[i].box), 0.16), f = fullCam();
+  c.s = Math.min(c.s, f.s*(S.maxZoom ?? 2.8)); return c;
+}
+function mixCam(a,b,k){ return {cx:lerp(a.cx,b.cx,k), cy:lerp(a.cy,b.cy,k), s:Math.exp(lerp(Math.log(a.s), Math.log(b.s), k))}; }
+const lerpBox = (a,b,k) => a.map((v,j)=>lerp(v,b[j],k));
+
+// ---------- drawing ----------
+let dotPattern = null;
+function bgPattern(){
+  const p = document.createElement('canvas'); p.width = p.height = 22;
+  const c = p.getContext('2d'); c.fillStyle = T.dots;
+  c.beginPath(); c.arc(5.5,5.5,2.6,0,7); c.arc(16.5,16.5,2.6,0,7); c.fill();
+  return ctx.createPattern(p, 'repeat');
+}
+
+function drawBalloon(bl, b, k){
+  if (k <= 0) return;
+  const kind = bl.kind || 'speech';
+  const fs = PW*0.026*(bl.size||1);
+  ctx.save();
+  ctx.font = `700 ${fs}px ${FONT_LETTER}`;
+  const txt = bl.case === 'normal' ? String(bl.text) : String(bl.text).toUpperCase();
+  const lines = wrap(txt, (bl.w ?? 0.55)*b[2]);
+  const lw = Math.max(...lines.map(l => ctx.measureText(l).width));
+  const lh = fs*1.15, th = lines.length*lh;
+  const at = bl.at || [0.5, 0.22];
+  const cx = b[0]+at[0]*b[2], cy = b[1]+at[1]*b[3];
+  ctx.translate(cx, cy);
+  const sc = backOut(clamp(k)); ctx.scale(sc, sc);
+  ctx.globalAlpha = clamp(k*2.5);
+  const stroke = PW*0.0028;
+  ctx.lineWidth = stroke*2; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+  ctx.fillStyle = kind === 'caption' ? '#fff1b0' : '#fff';
+  const tip = bl.tail ? [b[0]+bl.tail[0]*b[2]-cx, b[1]+bl.tail[1]*b[3]-cy] : null;
+  if (kind === 'caption') {
+    const w = lw+fs*1.2, h = th+fs*0.9;
+    ctx.lineWidth = stroke; ctx.fillRect(-w/2,-h/2,w,h); ctx.strokeRect(-w/2,-h/2,w,h);
+  } else {
+    const rx = lw/2*1.22 + fs*0.65, ry = th/2*1.25 + fs*0.6;
+    const body = new Path2D();
+    if (kind === 'shout') {
+      const n = 22;
+      for (let i=0;i<=n;i++){ const a=i/n*Math.PI*2, r=i%2?1.2:1; i?body.lineTo(Math.cos(a)*rx*r, Math.sin(a)*ry*r):body.moveTo(Math.cos(a)*rx*r, Math.sin(a)*ry*r); }
+      body.closePath();
+    } else body.ellipse(0,0,rx,ry,0,0,Math.PI*2);
+    let tail = null;
+    if (tip && kind !== 'thought') {
+      const a = Math.atan2(tip[1]/ry, tip[0]/rx), sp = 0.3;
+      tail = new Path2D();
+      tail.moveTo(Math.cos(a-sp)*rx*0.8, Math.sin(a-sp)*ry*0.8);
+      tail.lineTo(tip[0], tip[1]);
+      tail.lineTo(Math.cos(a+sp)*rx*0.8, Math.sin(a+sp)*ry*0.8);
+      tail.closePath();
+    }
+    if (kind === 'whisper') ctx.setLineDash([fs*0.5, fs*0.35]);
+    if (tail) ctx.stroke(tail);
+    ctx.stroke(body);
+    if (tail) ctx.fill(tail);
+    ctx.fill(body);
+    ctx.setLineDash([]);
+    if (kind === 'thought' && tip) {
+      const a = Math.atan2(tip[1]/ry, tip[0]/rx), ex = Math.cos(a)*rx, ey = Math.sin(a)*ry;
+      for (let j=1;j<=3;j++){
+        const f = j/3.3, r = fs*0.5*(1-j*0.2);
+        ctx.beginPath(); ctx.arc(lerp(ex,tip[0],f), lerp(ey,tip[1],f), r, 0, Math.PI*2);
+        ctx.lineWidth = stroke; ctx.stroke(); ctx.fill();
+      }
+    }
+  }
+  ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((l,i) => ctx.fillText(l, 0, -th/2 + lh*(i+0.5)));
+  ctx.restore();
+}
+
+function badge(x, y, n, r, k){
+  if (k <= 0) return;
+  ctx.save(); ctx.translate(x,y); const s = backOut(clamp(k)); ctx.scale(s,s);
+  ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.fillStyle = T.accent; ctx.fill(); ctx.lineWidth = r*0.16; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = `${r*1.25}px ${FONT_TITLE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(n), 0, r*0.08);
+  ctx.restore();
+}
+
+// how far along panel j's reveal is, at step st / local time lt
+function revealK(j, st, lt){
+  if (st.type === 'outro') return 99;
+  if (st.type !== 'panel' || st.i < j) return -1;
+  return st.i > j ? 99 : lt - MOVE;
+}
+
+function renderAt(t){
+  t = clamp(t, 0, DURATION);
+  const st = steps.find(s => t < s.t1) || steps[steps.length-1];
+  const lt = t - st.t0;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = T.bg; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = dotPattern; ctx.fillRect(0,0,W,H);
+
+  // camera + spotlight
+  const full = fullCam();
+  let cam = full, hole = null, holeA = 0;
+  if (st.type === 'panel') {
+    const k = ease(clamp(lt/MOVE));
+    const cur = px(panels[st.i].box);
+    if (st.i === 0) { cam = mixCam(full, panelCam(0), k); hole = cur; holeA = k; }
+    else { cam = mixCam(panelCam(st.i-1), panelCam(st.i), k); hole = lerpBox(px(panels[st.i-1].box), cur, k); holeA = 1; }
+  } else if (st.type === 'outro' && panels.length) {
+    const k = ease(clamp(lt/1.0)), last = panels.length-1;
+    cam = mixCam(panelCam(last), full, k); hole = px(panels[last].box); holeA = 1-k;
+  }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h); ctx.clip();
+  ctx.translate(VIEW.x+VIEW.w/2, VIEW.y+VIEW.h/2); ctx.scale(cam.s, cam.s); ctx.translate(-cam.cx, -cam.cy);
+  const u = 1/cam.s; // one screen pixel in page units
+
+  // page
+  const appear = st.type === 'intro' ? ease(clamp(lt/0.7)) : 1;
+  ctx.save();
+  ctx.globalAlpha = appear;
+  ctx.translate(PW/2, PH/2); const ps = 0.94+0.06*appear; ctx.scale(ps,ps); ctx.translate(-PW/2, -PH/2);
+  ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 14;
+  if (img) ctx.drawImage(img, 0, 0, PW, PH);
+  else { ctx.fillStyle = '#fff'; ctx.fillRect(0,0,PW,PH); }
+  ctx.restore();
+
+  if (!img) {
+    const introLen = steps[0].t1;
+    const drawT = st.type === 'intro' ? clamp((lt-0.4)/Math.max(0.6, introLen-1.0)) : 1;
+    boxes.forEach((b0, j) => {
+      const p = clamp(drawT*boxes.length - j);
+      if (p <= 0) return;
+      const b = px(b0), L = 2*(b[2]+b[3]);
+      ctx.fillStyle = T.panelFill; ctx.globalAlpha = p; ctx.fillRect(b[0],b[1],b[2],b[3]); ctx.globalAlpha = 1;
+      ctx.setLineDash([L*p, L*2]); ctx.lineWidth = PW*0.006; ctx.lineJoin = 'miter'; ctx.strokeStyle = T.ink;
+      ctx.beginPath(); ctx.moveTo(b[0],b[1]); ctx.lineTo(b[0]+b[2],b[1]); ctx.lineTo(b[0]+b[2],b[1]+b[3]); ctx.lineTo(b[0],b[1]+b[3]); ctx.closePath(); ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  // labels + balloons
+  panels.forEach((p, j) => {
+    const r = revealK(j, st, lt); if (r < 0) return;
+    const b = px(p.box);
+    if (p.label && !img) {
+      const a = S.showLabels === 'always' ? 1 : clamp((r+0.3)/0.4);
+      if (a > 0) {
+        ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = T.label;
+        const fs = PW*0.022; ctx.font = `700 ${fs}px ${FONT_LETTER}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const ls = wrap(String(p.label).toUpperCase(), b[2]*0.8);
+        const ly = b[1] + b[3]*(p.labelAt ?? 0.74);
+        ls.forEach((l,i) => ctx.fillText(l, b[0]+b[2]/2, ly + (i-(ls.length-1)/2)*fs*1.2));
+        ctx.restore();
+      }
+    }
+    (p.balloons||[]).forEach((bl, bi) => drawBalloon(bl, b, (r - 0.15 - bi*0.45)/0.35));
+  });
+  if (S.showLabels === 'always' && !img) {
+    panels.forEach((p,j) => {
+      if (revealK(j, st, lt) >= 0 || !p.label) return;
+      const b = px(p.box); ctx.save(); ctx.fillStyle = T.label;
+      const fs = PW*0.022; ctx.font = `700 ${fs}px ${FONT_LETTER}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      wrap(String(p.label).toUpperCase(), b[2]*0.8).forEach((l,i,ls) => ctx.fillText(l, b[0]+b[2]/2, b[1]+b[3]*(p.labelAt ?? 0.74) + (i-(ls.length-1)/2)*fs*1.2));
+      ctx.restore();
+    });
+  }
+
+  // spotlight
+  if (hole && holeA > 0) {
+    ctx.save();
+    ctx.globalAlpha = holeA;
+    ctx.fillStyle = T.dim;
+    ctx.beginPath(); ctx.rect(-PW*3, -PH*3, PW*7, PH*7); ctx.rect(hole[0], hole[1], hole[2], hole[3]);
+    ctx.fill('evenodd');
+    ctx.strokeStyle = T.accent; ctx.lineWidth = 7*u; ctx.strokeRect(hole[0]-4*u, hole[1]-4*u, hole[2]+8*u, hole[3]+8*u);
+    ctx.restore();
+    if (st.type === 'panel') {
+      const r = 30*u;
+      badge(hole[0]+r*1.5, hole[1]+r*1.5, st.i+1, r, (lt-MOVE+0.1)/0.35);
+    }
+  }
+
+  // outro reading path
+  const showPath = S.outro?.showPath !== false && panels.length > 1;
+  if (st.type === 'outro' && showPath) {
+    const pts = panels.map(p => { const b = px(p.box); return [b[0]+b[2]/2, b[1]+b[3]/2]; });
+    const segs = []; let total = 0;
+    for (let i=1;i<pts.length;i++){ const d = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); segs.push(d); total += d; }
+    const k = ease(clamp((lt-1.0)/1.8));
+    let left = total*k;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const path = new Path2D(); path.moveTo(pts[0][0], pts[0][1]);
+    let end = pts[0], dir = [1,0];
+    for (let i=1;i<pts.length && left>0;i++){
+      const f = Math.min(1, left/segs[i-1]);
+      end = [lerp(pts[i-1][0],pts[i][0],f), lerp(pts[i-1][1],pts[i][1],f)];
+      dir = [pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]];
+      path.lineTo(end[0], end[1]); left -= segs[i-1];
+    }
+    if (k > 0) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 18*u; ctx.stroke(path);
+      ctx.strokeStyle = T.accent; ctx.lineWidth = 9*u; ctx.stroke(path);
+      const a = Math.atan2(dir[1], dir[0]), al = 30*u;
+      ctx.fillStyle = T.accent; ctx.beginPath();
+      ctx.moveTo(end[0]+Math.cos(a)*al*0.6, end[1]+Math.sin(a)*al*0.6);
+      ctx.lineTo(end[0]+Math.cos(a+2.5)*al, end[1]+Math.sin(a+2.5)*al);
+      ctx.lineTo(end[0]+Math.cos(a-2.5)*al, end[1]+Math.sin(a-2.5)*al); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    pts.forEach((p,i) => {
+      const reach = total ? segs.slice(0,i).reduce((a,b)=>a+b,0)/total : 0;
+      badge(p[0], p[1], i+1, 26*u, (k - reach)*6 + (i===0 ? (lt-1.0)/0.3 : 0));
+    });
+  }
+  ctx.restore(); // view clip
+
+  drawText(st, lt);
+}
+
+function drawText(st, lt){
+  const B = TEXT;
+  ctx.save(); ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  const titleMax = side ? 150 : 130, bodyMax = side ? 62 : 58;
+  if (st.type === 'intro') {
+    const a = ease(clamp((lt-0.3)/0.6));
+    ctx.globalAlpha = a; ctx.translate(0, (1-a)*30);
+    let y = B.y;
+    if (S.subtitle) {
+      ctx.font = `800 ${side?38:34}px ${FONT_TEXT}`; ctx.letterSpacing = '3px'; ctx.fillStyle = T.accent;
+      ctx.fillText(String(S.subtitle).toUpperCase(), B.x, y); ctx.letterSpacing = '0px'; y += side ? 64 : 56;
+    }
+    if (S.title) {
+      const f = fit(S.title, `{s}px ${FONT_TITLE}`, titleMax, 40, B.w, B.y+B.h-y, 1.0);
+      ctx.font = `${f.size}px ${FONT_TITLE}`; ctx.letterSpacing = '2px'; ctx.fillStyle = T.text;
+      f.lines.forEach((l,i) => ctx.fillText(l, B.x, y + i*f.size*1.0));
+    }
+  } else if (st.type === 'panel') {
+    const p = panels[st.i];
+    const a = ease(clamp((lt-0.35)/0.5));
+    ctx.globalAlpha = a; ctx.translate(0, (1-a)*24);
+    ctx.font = `800 ${side?34:32}px ${FONT_TEXT}`; ctx.letterSpacing = '3px'; ctx.fillStyle = T.accent;
+    const kicker = p.kicker || `PANEL ${st.i+1} / ${panels.length}`;
+    ctx.fillText(String(kicker).toUpperCase(), B.x, B.y); ctx.letterSpacing = '0px';
+    if (p.caption) {
+      const top = B.y + (side ? 64 : 54);
+      const f = fit(p.caption, `800 {s}px ${FONT_TEXT}`, bodyMax, 26, B.w, B.y+B.h-top, 1.22);
+      ctx.font = `800 ${f.size}px ${FONT_TEXT}`; ctx.fillStyle = T.text;
+      f.lines.forEach((l,i) => ctx.fillText(l, B.x, top + i*f.size*1.22));
+    }
+  } else {
+    const o = S.outro || {};
+    const a = ease(clamp((lt-0.6)/0.6));
+    ctx.globalAlpha = a; ctx.translate(0, (1-a)*24);
+    ctx.font = `800 ${side?34:32}px ${FONT_TEXT}`; ctx.letterSpacing = '3px'; ctx.fillStyle = T.accent;
+    ctx.fillText(String(o.kicker || (o.text ? 'TAKEAWAY' : '')).toUpperCase(), B.x, B.y); ctx.letterSpacing = '0px';
+    const txt = o.text || S.title || '';
+    if (txt) {
+      const top = B.y + (side ? 64 : 54);
+      const f = fit(txt, `{s}px ${FONT_TITLE}`, side ? 96 : 84, 34, B.w, B.y+B.h-top, 1.05);
+      ctx.font = `${f.size}px ${FONT_TITLE}`; ctx.letterSpacing = '1px'; ctx.fillStyle = T.text;
+      f.lines.forEach((l,i) => ctx.fillText(l, B.x, top + i*f.size*1.05));
+    }
+  }
+  ctx.restore();
+}
+
+// ---------- playback UI ----------
+let playing = false, cur = 0, startAt = 0, exporting = false;
+function show(t){ cur = t; renderAt(t); $('scrub').value = Math.round(t/DURATION*1000); $('time').textContent = `${t.toFixed(1)}s / ${DURATION.toFixed(1)}s`; }
+function tick(now){
+  if (!playing) return;
+  let t = (now-startAt)/1000;
+  if (t >= DURATION) { t = DURATION; playing = false; $('play').textContent = 'Play'; }
+  show(t); if (playing) requestAnimationFrame(tick);
+}
+function play(){ if (exporting) return; if (cur >= DURATION) cur = 0; playing = true; startAt = performance.now()-cur*1000; $('play').textContent = 'Pause'; requestAnimationFrame(tick); }
+function pause(){ playing = false; $('play').textContent = 'Play'; }
+$('play').onclick = () => playing ? pause() : play();
+$('restart').onclick = () => { pause(); show(0); play(); };
+$('scrub').oninput = e => { pause(); show(e.target.value/1000*DURATION); };
+addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); playing ? pause() : play(); } });
+
+const slug = String(S.title || 'comic-page').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'comic-page';
+$('export').onclick = async () => {
+  if (exporting) return;
+  if (tainted) { status('Chrome blocks recording this page image. Drag the image file onto this window (or run embed-images.sh), then export again.'); return; }
+  if (!window.MediaRecorder || !cv.captureStream) { status('This browser cannot record video. Open this file in Google Chrome.'); return; }
+  const types = ['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];
+  const mime = types.find(m => MediaRecorder.isTypeSupported(m));
+  pause(); exporting = true; ['play','restart','export'].forEach(id => $(id).disabled = true);
+  const rec = new MediaRecorder(cv.captureStream(30), {mimeType:mime, videoBitsPerSecond:14e6});
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const stopped = new Promise(r => rec.onstop = r);
+  show(0); rec.start(250);
+  await new Promise(res => {
+    const t0 = performance.now();
+    const step = now => {
+      const t = (now-t0)/1000; show(Math.min(t, DURATION));
+      status(`Recording ${Math.min(t,DURATION).toFixed(1)}s of ${DURATION.toFixed(1)}s. Keep this tab in front.`);
+      t < DURATION+0.4 ? requestAnimationFrame(step) : res();
+    };
+    requestAnimationFrame(step);
+  });
+  rec.stop(); await stopped;
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, {type:mime})); a.download = `${slug}.${ext}`; a.click();
+  status(`Saved ${slug}.${ext} to your Downloads folder.`);
+  exporting = false; ['play','restart','export'].forEach(id => $(id).disabled = false);
+};
+
+// drag-and-drop a page image (also fixes file:// recording limits)
+addEventListener('dragover', e => { e.preventDefault(); $('drop').style.display = 'flex'; });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').style.display = 'none'; });
+addEventListener('drop', e => {
+  e.preventDefault(); $('drop').style.display = 'none';
+  const f = e.dataTransfer.files[0]; if (!f || !f.type.startsWith('image/')) return;
+  const r = new FileReader(); r.onload = () => loadImage(r.result); r.readAsDataURL(f);
+});
+
+function loadImage(src){
+  const im = new Image();
+  im.onload = () => {
+    img = im; PH = 1000*im.naturalHeight/im.naturalWidth;
+    try { const t = document.createElement('canvas').getContext('2d'); t.drawImage(im,0,0); t.getImageData(0,0,1,1); tainted = false; }
+    catch { tainted = true; }
+    build(); show(Math.min(cur, DURATION));
+    status(tainted ? 'Preview works, but to export, drag the page image onto this window first.' : '');
+  };
+  im.onerror = () => status(`Couldn't load "${S.page}". Drag the image onto this window instead.`);
+  im.src = src;
+}
+
+async function start(){
+  try { await Promise.race([Promise.all([`40px Bangers`, `700 40px "Comic Neue"`, `800 40px Nunito`].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch {}
+  dotPattern = bgPattern();
+  build();
+  const q = new URLSearchParams(location.search);
+  show(q.has('t') ? parseFloat(q.get('t')) : 0);
+  if (S.page) loadImage((window.COMIC_IMAGES||{})[basename(S.page)] || S.page);
+  if (!window.COMIC) status('No spec.js found next to this file.');
+}
+window.renderAt = t => show(t);
+Object.defineProperty(window, 'DURATION', {get: () => DURATION});
+start();
+})();
+</script>
+</body>
+</html>

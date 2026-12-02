@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900">
+  <defs>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="3.2" fill="#f0a830" opacity=".55"/>
+    </pattern>
+  </defs>
+  <rect width="900" height="900" fill="#ffd36b"/>
+  <rect width="900" height="900" fill="url(#dots)"/>
+  <rect x="0" y="720" width="900" height="180" fill="#8f8a80"/>
+  <rect x="0" y="712" width="900" height="16" fill="#141210"/>
+  <!-- building -->
+  <rect x="110" y="170" width="680" height="560" fill="#3a6ea5" stroke="#141210" stroke-width="10"/>
+  <!-- sign -->
+  <rect x="170" y="200" width="560" height="120" fill="#fffdf8" stroke="#141210" stroke-width="10"/>
+  <text x="450" y="293" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-size="96" fill="#e2382b" stroke="#141210" stroke-width="3">COMICS</text>
+  <!-- awning -->
+  <g stroke="#141210" stroke-width="8">
+    <path d="M120 350 H780 L750 430 H150 Z" fill="#fffdf8"/>
+    <path d="M186 350 L170 430 H230 L246 350 Z M306 350 L290 430 H350 L366 350 Z M426 350 L420 430 H480 L474 350 Z M546 350 L550 430 H610 L594 350 Z M666 350 L670 430 H730 L714 350 Z" fill="#e2382b"/>
+  </g>
+  <!-- window with comics -->
+  <rect x="160" y="460" width="380" height="250" fill="#cfe6f5" stroke="#141210" stroke-width="10"/>
+  <g stroke="#141210" stroke-width="5">
+    <rect x="190" y="500" width="90" height="130" fill="#e2382b" transform="rotate(-6 235 565)"/>
+    <rect x="300" y="495" width="90" height="130" fill="#f4c430"/>
+    <rect x="410" y="500" width="90" height="130" fill="#6cc04a" transform="rotate(5 455 565)"/>
+  </g>
+  <g fill="#141210" font-family="Impact, sans-serif" font-size="30" text-anchor="middle">
+    <text x="232" y="560" transform="rotate(-6 235 565)">#1</text>
+    <text x="345" y="555">NEW!</text>
+    <text x="455" y="560" transform="rotate(5 455 565)">#47</text>
+  </g>
+  <!-- door -->
+  <rect x="590" y="460" width="150" height="260" fill="#7a4b2a" stroke="#141210" stroke-width="10"/>
+  <rect x="612" y="485" width="106" height="110" fill="#cfe6f5" stroke="#141210" stroke-width="6"/>
+  <circle cx="715" cy="625" r="9" fill="#f4c430" stroke="#141210" stroke-width="4"/>
+  <rect x="604" y="520" width="122" height="44" fill="#fffdf8" stroke="#141210" stroke-width="5"/>
+  <text x="665" y="553" text-anchor="middle" font-family="Impact, sans-serif" font-size="28" fill="#141210">OPEN</text>
+  <!-- burst -->
+  <polygon points="790,90 812,140 866,128 836,172 880,206 826,214 830,268 790,232 750,268 754,214 700,206 744,172 714,128 768,140" fill="#e2382b" stroke="#141210" stroke-width="7"/>
+  <text x="790" y="194" text-anchor="middle" font-family="Impact, sans-serif" font-size="34" fill="#fffdf8" transform="rotate(-10 790 184)">WED!</text>
+</svg>
