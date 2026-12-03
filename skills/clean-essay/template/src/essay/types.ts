@@ -9,7 +9,10 @@ export const FORMATS: Record<Format, [number, number]> = {
 };
 export const FPS = 30;
 
-type Base = {seconds?: number};
+import type {SetSceneData} from './world';
+
+export type Transition = 'fade' | 'slide' | 'wipe' | 'clock' | 'whip' | 'none';
+type Base = {seconds?: number; transition?: Transition}; // transition: how this scene comes in
 export type Side = {label: string; text?: string; src?: string};
 
 export type Scene = Base &
@@ -27,6 +30,7 @@ export type Scene = Base &
     | {type: 'definition'; term: string; phonetic?: string; kind?: string; meaning: string}
     | {type: 'lowerthird'; name: string; title?: string}
     | {type: 'end'; text: string; cta?: string}
+    | ({type: 'set'} & SetSceneData)
   );
 
 export type Video = {
@@ -37,6 +41,8 @@ export type Video = {
   accent?: string;
   transparent?: boolean; // no background, for overlays (render as ProRes 4444)
   chapterLabel?: boolean; // small "02 · Chapter" label in the corner after a chapter card (default true)
+  transition?: Transition; // default transition between scenes (default 'fade')
+  channel?: string; // small channel logo in the top-right corner, like a TV station bug
   voiceover?: string; // files in public/
   music?: {src: string; volume?: number};
   scenes: Scene[];
@@ -62,9 +68,14 @@ export const sceneSeconds = (s: Scene): number => {
     case 'definition': t = 3.5 + words(s.meaning) * 0.4; break;
     case 'lowerthird': t = 5; break;
     case 'end': t = 4 + words(s.text) * 0.35; break;
+    case 'set': t = 3.5 + words(s.caption) * 0.38 + words(s.title) * 0.3 + sum((s.actors ?? []).map((a) => words(a.say) * 0.3)); break;
   }
   return Math.max(2.5, t);
 };
 
 export const sceneFrames = (s: Scene) => Math.round(sceneSeconds(s) * FPS);
-export const totalFrames = (v: Video) => Math.max(1, sum(v.scenes.map(sceneFrames)));
+export const transitionKind = (v: Video, s: Scene): Transition => (v.transparent ? 'none' : s.transition ?? v.transition ?? 'fade');
+export const transitionFrames = (kind: Transition) => (kind === 'none' ? 0 : kind === 'whip' ? 10 : 20);
+// Transitions overlap neighbouring scenes, so they shorten the total.
+export const totalFrames = (v: Video) =>
+  Math.max(1, sum(v.scenes.map(sceneFrames)) - sum(v.scenes.slice(1).map((s) => transitionFrames(transitionKind(v, s)))));

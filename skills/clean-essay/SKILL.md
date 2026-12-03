@@ -1,6 +1,6 @@
 ---
 name: clean-essay
-description: Makes calm, elegant graphics and full videos for longer YouTube essays and informative videos with Remotion. Off-white or charcoal backgrounds, a serif and sans type pairing, one muted accent color, gentle fades, no texture or bounce. Scenes include title cards, chapter cards, statements, definitions, quotes, images, lists, stats, bar charts, timelines, comparisons, end cards and transparent lower thirds for editing. Use for /clean-essay, or any ask for minimal, elegant, YouTube, documentary or video-essay graphics. For the loud comic-book look use comic-essay; for a single comic page use comic-page.
+description: Makes animated explainer episodes and calm, elegant graphics for longer YouTube videos with Remotion. Animated scenes with simple characters (walking, talking, drawing, pointing, speech bubbles) on simple sets (room, studio, comic shop, street, print factory, stage) with a moving camera, mixed with clean cards (title, chapter, statement, definition, quote, image, list, stat, bar chart, timeline, compare, end), transitions between scenes and a TV-style channel logo. Also transparent lower thirds and per-scene clips for editors. Use for /clean-essay, or any ask for an animated explainer, a cartoon-style educational video, or minimal YouTube/documentary graphics. For the loud comic-book look use comic-essay; for a single comic page use comic-page.
 license: MIT
 ---
 
@@ -70,6 +70,57 @@ Register it in `src/videos/index.ts`. Every scene takes `seconds` (override the 
 | `lowerthird` | `name`, `title?` | name tag, bottom left; use in a `transparent: true` video |
 | `end` | `text`, `cta?` | closing card |
 
+### Animated scenes (`set`): make the video feel like a show
+
+The user wants videos that feel like stumbling on a TV channel: movement on screen, simple characters, a camera
+that moves, transitions between scenes. Build most of an episode from `set` scenes and use cards for chapter breaks,
+definitions, lists and numbers. Give the video `channel: 'Comics 101'` (or the user's channel name) for the corner
+logo, and a default `transition`.
+
+```ts
+{type: 'set', set: 'studio', camera: 'push-in', transition: 'wipe',
+  kicker: 'Comics 101', title: 'Optional title box, top left',
+  caption: 'Narration caption at the bottom, with *highlights*.',
+  actors: [{x: 0.44, look: {shirt: '#5b8aa6', hair: 'curly'}, action: 'draw', facing: 'right', say: 'Speech bubble!', sayAt: 1}],
+  props: [{kind: 'easel', x: 0.53}, {kind: 'lamp', x: 0.36}]}
+```
+
+- **set**: `room` (windows, framed pages), `studio` (pinned-up pages), `shop` (comic shelves, `sign` text),
+  `street` (buildings, drifting clouds, road), `factory` (big windows, safety stripes), `stage` (spotlight on the theme
+  background), `plain`.
+- **x positions** run 0 to 1 across a wide set (about 1.5 screens wide). Keep a scene's people and props within about
+  0.25 of each other so the camera can frame them; the camera centers on them automatically.
+- **actors**: `x`, `to` (walks there, starting at `walkAt` seconds), `action` (`idle`, `talk`, `wave`, `point`, `write`,
+  `draw`, `think`, `read`, `cheer`), `facing`, `say` and `sayAt` (speech bubble), `scale`, `look`.
+- **The cast** lives in `src/essay/cast.ts` (`CAST.host`, `writer`, `penciller`, `inker`, `colorist`, `printer`,
+  `reader`, `shopkeeper`, `regular`). Import it in video files as `import {CAST} from '../essay/cast.ts';` (keep the
+  `.ts` so the clip script can read the file) and use `look: CAST.host`. **The cast is predominantly Black, with other
+  people of color**; keep it that way when adding characters (add them to `cast.ts` so they look the same everywhere).
+  Make each new character distinct: vary `skin` (`deep`, `dark`, `brown`, `medium`, `caramel`, `tan`, `light`, or a
+  hex), `hair` (`fade`, `afro`, `puffs`, `locs`, `braids`, `curly`, `bob`, `bun`, `headwrap` + `wrap` color, `bald`,
+  `short`, `long`, `cap`, `none`), `build` (`slim`, `average`, `broad`, `round`), `head` (`round`, `oval`, `square`),
+  `outfit` (`tee`, `hoodie`, `jacket`, `sweater`, `overalls`, `dress`, `apron`) with `shirt`, `shirt2`, `pants`,
+  `shoes`, and extras `beard`, `glasses`, `earrings`.
+
+### Check for visual mistakes before rendering
+
+Always render stills from the start, middle and end of every scene (`node scripts/ranges.mts` gives the frame
+ranges) and look at them as contact sheets before the final render. Look for: things drawn outside where they belong,
+text cut off or overlapping, speech bubbles leaving the frame, a character's hands not reaching what they use, props
+that don't match the caption (a colorist should color: easel `items: 'color'`; a letterer's page should get balloons:
+page `items: 'balloons'`), characters changing looks between scenes, and feet or limbs poking out from behind props.
+- **props**: `desk` (`items: 'typewriter'|'papers'|'laptop'`), `easel` (draws a page of panels over the scene;
+  `items: 'color'` fills it with color instead), `page` (`items: 'balloons'` pops lettering onto it),
+  `bookcase`, `press` (rollers spin, pages stack up), `stack`, `counter` (`front: true` so someone stands behind it),
+  `plant` (sways), `lamp`, `page` (`lift` to hang it on the wall), `sign` (`label`), `boxes`, `truck` (`to` drives it
+  across, `label`). Props take `x`, `scale`, `flip`, `lift` and `front`.
+- **camera**: `drift` (default, slow), `push-in`, `pull-out`, `pan-left`, `pan-right`, `still`, or
+  `{from: [x, zoom], to: [x, zoom]}` to follow something, like a moving truck.
+- **transition** (per scene, how it comes in; or set a default on the video): `fade`, `slide`, `whip` (fast slide),
+  `wipe`, `clock`, `none` (hard cut). Wipes suit chapter cards, whips suit quick "meanwhile" cuts.
+- Write the action so it shows what the caption says: a writer typing, an artist at the easel, a truck driving to the
+  shop. Use one speech bubble per scene at most, a few words long. Mix in real Unsplash photos as "in real life" cutaways.
+
 Writing rules: one idea per card and short lines, since the voiceover carries the detail. Check every fact and
 number, and put a `source` on stats, charts and quotes. Never invent quotes or data. If an example needs placeholder
 numbers, label them (`source: 'Illustrative example'`). Use only images the user owns or has the rights to.
@@ -118,7 +169,7 @@ When a scene needs a photo the user doesn't have, use the Unsplash connector (it
    comic art is the main subject. Show the user the choices (photographer and a short description) if more than one fits.
 3. Call `download_asset` with the photo's `id`. Download only from the URL it returns (never from the search
    result's `urls`), into the project's `public/` folder:
-   `curl -sSL "<download url>" -o public/unsplash-<photo id>.jpg`
+   `curl -sSL "<download url>&w=2400" -o public/unsplash-<photo id>.jpg` (2400px wide is plenty for 1080p and renders faster)
 4. Use it as the scene's `src` and credit the photographer: `credit: 'Photo by <Name> on Unsplash'`.
 
 Unsplash photos are free to use, including in monetized videos, with no permission needed. Credit is appreciated

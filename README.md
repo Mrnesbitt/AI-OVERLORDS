@@ -7,7 +7,7 @@ Everything here is free to run. Nothing needs a paid service.
 
 | Skill | What it makes | Best for |
 |---|---|---|
-| [`clean-essay`](skills/clean-essay) | Calm, elegant cards and full videos (serif and sans type, one accent color, gentle fades). Can render each card as its own clip and transparent lower thirds for your editor. | Longer, edited YouTube videos |
+| [`clean-essay`](skills/clean-essay) | Animated explainer episodes that feel like a TV channel: a recurring cast of simple cartoon characters (predominantly Black, all people of color) who walk, talk, draw and point, on simple sets (studio, comic shop, street, print factory) with a moving camera, transitions and a channel logo. Mixed with calm, elegant cards (chapters, definitions, lists, stats, charts, timelines). Can also render each card as its own clip and transparent lower thirds for your editor. | Longer YouTube videos |
 | [`comic-essay`](skills/comic-essay) | Loud comic-book look (halftone paper, ink panels, action bursts, narration boxes). | Short social videos: Reels, TikTok, Shorts |
 | [`comic-page`](skills/comic-page) | Animates one comic page panel by panel in reading order, with balloons and a reading-path finish. Runs entirely in Chrome. | Teaching layout, pacing, lettering and reading order |
 

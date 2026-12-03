@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Scene, Side} from './types';
 import {EASE, fitSize, Kicker, Reveal, Rule, SANS, SERIF, Source, Text, Theme, useLayout, useReveal} from './ui';
+import {SetScene} from './world';
 
 const src = (s: string) => (/^(https?:|data:)/.test(s) ? s : staticFile(s));
 
@@ -90,7 +91,7 @@ const ImageScene: React.FC<{s: Extract<Scene, {type: 'image'}>; T: Theme; dur: n
       <AbsoluteFill style={{opacity: r}}>
         <KenBurns file={s.src} dur={dur} pan={s.pan} />
         {(s.caption || s.credit) && (
-          <AbsoluteFill style={{background: 'linear-gradient(to top, rgba(0,0,0,0.62), rgba(0,0,0,0) 45%)', justifyContent: 'flex-end', padding: `0 ${pad.side}px ${pad.bottom * 0.7}px`}}>
+          <AbsoluteFill style={{background: 'linear-gradient(to top, rgba(0,0,0,0.8), rgba(0,0,0,0.45) 30%, rgba(0,0,0,0) 60%)', justifyContent: 'flex-end', padding: `0 ${pad.side}px ${pad.bottom * 0.7}px`, textShadow: '0 1px 12px rgba(0,0,0,0.45)'}}>
             {s.caption && <Text text={s.caption} T={{...T, accent: '#fff'}} color="#fff" size={44} font={SANS} weight={500} delay={14} stagger={1} lineHeight={1.3} maxWidth={1300} />}
             {credit}
           </AbsoluteFill>
@@ -334,5 +335,6 @@ export const SceneView: React.FC<{scene: Scene; T: Theme; dur: number; chapterN:
     case 'definition': return <DefinitionScene s={s} T={T} />;
     case 'lowerthird': return <LowerThird s={s} T={T} dur={dur} />;
     case 'end': return <EndScene s={s} T={T} />;
+    case 'set': return <SetScene s={s} T={T} dur={dur} />;
   }
 };
