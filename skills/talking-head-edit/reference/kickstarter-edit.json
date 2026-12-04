@@ -1,0 +1,40 @@
+{
+ "title": "Kickstarter: my honest take (60 s style sample)",
+ "fps": 30, "width": 1920, "height": 1080,
+ "faceY": 32,
+ "endCardSeconds": 2.4,
+ "cuts": [
+  {"id": "A", "in": 1.10,   "out": 10.35,  "chapter": "intro"},
+  {"id": "B", "in": 40.50,  "out": 44.68,  "chapter": "bite-the-dust"},
+  {"id": "C", "in": 61.50,  "out": 64.25},
+  {"id": "D", "in": 86.45,  "out": 92.10},
+  {"id": "E", "in": 150.70, "out": 155.40},
+  {"id": "F", "in": 156.60, "out": 160.95},
+  {"id": "G", "in": 402.40, "out": 408.15, "chapter": "through-the-red-moon"},
+  {"id": "H", "in": 454.50, "out": 460.40},
+  {"id": "I", "in": 472.15, "out": 475.30},
+  {"id": "J", "in": 560.70, "out": 569.40, "chapter": "gems-and-journeys"},
+  {"id": "K", "in": 580.75, "out": 584.20}
+ ],
+ "overlays": [
+  {"type": "tag",   "at": ["A", 1.6],    "to": ["A", 6.0], "top": "Simply Complex", "main": "STEVE"},
+  {"type": "pops",  "at": ["A", 8.2],    "to": ["A"], "words": [
+     {"text": "LET'S TALK", "at": ["A", 8.2]}, {"text": "KICKSTARTER", "at": ["A", 8.73], "color": "green"}]},
+  {"type": "cover", "at": ["B", 43.95],  "to": ["C"], "src": "bite-the-dust.jpg", "label": "Bite the Dust",
+     "stamp": {"text": "NOT FUNDED", "at": ["C", 62.9], "color": "red"}},
+  {"type": "stat",  "at": ["D", 86.5],   "to": ["D"], "kicker": "Bite the Dust · Kickstarter #1", "rows": [
+     {"label": "Goal", "value": "$1,200", "at": ["D", 86.5]},
+     {"label": "Raised", "value": "~$450", "at": ["D", 90.6], "color": "red", "countTo": 450, "prefix": "~$"}]},
+  {"type": "pops",  "at": ["E", 152.8],  "to": ["E"], "words": [
+     {"text": "$10K", "at": ["E", 152.8]}, {"text": "$20K", "at": ["E", 153.2]}, {"text": "$30K", "at": ["E", 153.57], "color": "green"}]},
+  {"type": "tag",   "at": ["F", 158.4],  "to": ["F"], "top": "Me", "main": "NOT EVEN HALF..."},
+  {"type": "tag",   "at": ["G", 402.6],  "to": ["G", 405.6], "top": "Lesson #1", "main": "SET THE GOAL LOW"},
+  {"type": "cover", "at": ["G", 407.3],  "to": ["H"], "trim": 60, "src": "through-the-red-moon.png", "label": "Through the Red Moon", "side": "left"},
+  {"type": "pops",  "at": ["H", 459.9],  "to": ["H"], "words": [{"text": "DELIVER.", "at": ["H", 459.9], "color": "gold"}]},
+  {"type": "pops",  "at": ["I", 473.6],  "to": ["I"], "words": [{"text": "GOT IT RIGHT", "at": ["I", 473.6], "color": "green"}]},
+  {"type": "cover", "at": ["J", 567.0],  "to": ["J"], "src": "gems-journeys-3.png", "label": "Gems & Journeys · Ch. 3"},
+  {"type": "tag",   "at": ["K", 581.3],  "to": ["K"], "top": "Next Kickstarter", "main": "VOLUME 1 · FIRST HARDCOVER"}
+ ],
+ "endCard": {"image": "gems-journeys-art.png", "kicker": "Coming to Kickstarter", "title": "GEMS & JOURNEYS",
+   "subtitle": "VOLUME 1 · HARDCOVER", "cta": "Join the email list to be first in line ↓"}
+}
