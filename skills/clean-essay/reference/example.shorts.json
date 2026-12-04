@@ -1,0 +1,19 @@
+{
+  "src": "shorts-src.mp4",
+  "voice": "public/how-to-get-into-comics/vo.mp3",
+  "words": [
+    {"file": "public/how-to-get-into-comics/part1.words.json", "offset": 5},
+    {"file": "public/how-to-get-into-comics/part2.words.json", "offset": 58.726},
+    {"file": "public/how-to-get-into-comics/part3.words.json", "offset": 213.377},
+    {"file": "public/how-to-get-into-comics/part4.words.json", "offset": 356.122}
+  ],
+  "channel": "Simple but Complex",
+  "logo": "logo-sbc.png",
+  "fix": {"Comicsology": "Comixology"},
+  "clips": [
+    {"id": "short-1-start-from-scratch", "title": "How I’d Start Reading Comics From Scratch", "from": 92.5, "to": 128.9},
+    {"id": "short-2-not-homework", "title": "Stop Treating Comics Like Homework", "from": 162.9, "to": 197.9},
+    {"id": "short-3-superhero-homework", "title": "When Superhero Stories Feel Like Homework", "from": 275.5, "to": 336.0},
+    {"id": "short-4-where-to-read", "title": "Where to Read Comics Legally (One Is Free)", "from": 382.13, "to": 409.8}
+  ]
+}

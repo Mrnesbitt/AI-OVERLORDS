@@ -53,23 +53,37 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 type Ang = [number, number];
-const arms = (action: Action, t: number, i: number): {front: Ang; back: Ang} => {
-  const sway = Math.sin(t * 2 + i) * 4;
+const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+const lerpA = (p: Ang, q: Ang, k: number): Ang => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+
+// Talking uses a few held gesture poses that change on the beat (like a real speaker), not a constant wave.
+const TALK: Ang[] = [[30, 62], [52, 38], [18, 86], [44, 70], [62, 34]];
+const talkPose = (t: number, i: number): Ang => {
+  const beat = 1.3, tt = t + i * 0.45;
+  const n = Math.floor(tt / beat);
+  const cur = TALK[(n * 3 + i) % TALK.length], prev = TALK[(((n - 1) * 3 + i) % TALK.length + TALK.length) % TALK.length];
+  return lerpA(prev, cur, ease(Math.min(1, (tt - n * beat) / 0.32)));
+};
+
+// Arm angles, in degrees: [upper arm from hanging straight down (positive = toward the way they face), elbow bend].
+// The front arm never swings behind the body (it would cross over the torso); the back arm is hidden behind it.
+const arms = (action: Action, t: number, i: number, held: boolean): {front: Ang; back: Ang} => {
+  const sway = held ? 0 : Math.sin(t * 2 + i) * 3;
   switch (action) {
-    case 'talk': return {front: [38 + 14 * Math.sin(t * 2.4 + i), 55 + 12 * Math.sin(t * 3.1)], back: [-8 + sway, -12]};
-    case 'wave': return {front: [160, -25 + 28 * Math.sin(t * 9)], back: [-8, -10]};
-    case 'point': return {front: [86, 2], back: [-10 + sway, -15]};
-    case 'write': return {front: [48, 62 + 8 * Math.sin(t * 14)], back: [28, 70]};
-    case 'draw': return {front: [102 + 14 * Math.sin(t * 2.2), 28 + 18 * Math.sin(t * 5)], back: [-6, -10]};
-    case 'think': return {front: [32, 148], back: [-6 + sway, -10]};
-    case 'read': return {front: [42, 78], back: [36, 84]};
-    case 'cheer': return {front: [145 + 10 * Math.sin(t * 7), 12], back: [-145 - 10 * Math.sin(t * 7 + 1), -12]};
+    case 'talk': return {front: talkPose(t, i), back: [-6 + sway, 14]};
+    case 'wave': return {front: [158, -10 + 22 * Math.sin(t * 8)], back: [-6, 14]};
+    case 'point': return {front: [86, 4], back: [-6 + sway, 14]};
+    case 'write': return {front: [48, 62], back: [26, 70]};
+    case 'draw': return {front: [100, 30], back: [-6, 14]};
+    case 'think': return {front: [32, 142], back: [-4 + sway, 16]};
+    case 'read': return {front: [40, 80], back: [34, 86]};
+    case 'cheer': return {front: [148 + 8 * Math.sin(t * 7), 14], back: [-148 - 8 * Math.sin(t * 7 + 1), -14]};
     case 'walk': {
-      const w = Math.sin(t * Math.PI * 2 * 1.7 + i) * 26;
-      return {front: [w, 18], back: [-w, 18]};
+      const w = Math.sin(t * Math.PI * 2 * 1.7 + i) * 20;
+      return {front: [Math.max(-4, w) + 4, 16], back: [-w, 16]};
     }
     case 'idle':
-    default: return {front: [10 + sway, 12], back: [-10 - sway, -12]};
+    default: return {front: [8 + sway, 14], back: [-6 - sway, 14]};
   }
 };
 
@@ -81,47 +95,103 @@ const BUILD: Record<Build, {wt: number; wb: number; sh: number; hip: number}> = 
 };
 const LONG_SLEEVES: Outfit[] = ['hoodie', 'jacket', 'sweater'];
 
-export const Figure: React.FC<{a: Actor; idx: number; T: Theme; groundY: number; worldW: number}> = ({a, idx, T, groundY, worldW}) => {
-  const f = useCurrentFrame();
+export type Target = {kind: string; x: number};
+
+export const Figure: React.FC<{a: Actor; idx: number; T: Theme; groundY: number; worldW: number; targets?: Target[]}> = ({a, idx, T, groundY, worldW, targets = []}) => {
+  const fRaw = useCurrentFrame();
   const {fps} = useVideoConfig();
   const clipId = useId().replace(/:/g, '');
+  const held = T.look === 'poster'; // Retro Poster: limited animation on twos, body held still while the hands work
+  const f = held ? fRaw - (fRaw % 2) : fRaw;
   const t = f / fps;
   const L = {skin: 'brown', hair: 'short' as Hair, hairColor: '#1f1714', outfit: 'tee' as Outfit, shirt: '#5b8aa6', shirt2: '#f2e6d0', pants: '#3a3a40', shoes: INK, build: 'average' as Build, head: 'round', ...a.look};
   const skin = (SKIN as Record<string, string>)[L.skin] ?? L.skin;
   const B = BUILD[L.build];
   const sc = a.scale ?? 1;
 
-  // position and facing
+  // position and facing. Walking speed matches the stride, so feet don't slide.
+  const SPEED = 300;
   let x = a.x * worldW;
   let dir = (a.facing ?? 'right') === 'right' ? 1 : -1;
   let walking = false;
+  let walkEnd = -999;
   if (a.to !== undefined) {
     const x0 = a.x * worldW, x1 = a.to * worldW;
     const start = (a.walkAt ?? 0.3) * fps;
-    const len = Math.max(1, (Math.abs(x1 - x0) / 300) * fps);
-    const k = clamp((f - start) / len);
-    walking = f >= start && k < 1;
+    const len = Math.max(1, (Math.abs(x1 - x0) / SPEED) * fps);
+    walkEnd = start + len;
+    const k = clamp((fRaw - start) / len);
+    walking = fRaw >= start && k < 1;
     x = lerp(x0, x1, k);
     const travel = x1 >= x0 ? 1 : -1;
-    dir = f < start + len ? travel : a.facing ? (a.facing === 'right' ? 1 : -1) : travel;
+    dir = fRaw < walkEnd ? travel : a.facing ? (a.facing === 'right' ? 1 : -1) : travel;
   }
   const action: Action = walking ? 'walk' : a.action ?? 'idle';
   const ph = t * Math.PI * 2 * 1.7 + idx;
-  const bob = action === 'walk' ? -Math.abs(Math.sin(ph)) * 10 : action === 'cheer' ? -Math.abs(Math.sin(t * 7)) * 22 : Math.sin(t * 2 + idx) * 2.5;
+  const bob = action === 'walk' ? -Math.abs(Math.sin(ph)) * (held ? 6 : 9) : action === 'cheer' ? -Math.abs(Math.sin(t * 7)) * 20 : held ? 0 : Math.sin(t * 2 + idx) * 2;
 
   // limbs
   const vec = (deg: number): [number, number] => [dir * Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
   const limb = (sx: number, sy: number, ang: Ang, l1: number, l2: number) => {
+    const bend = Math.max(-25, Math.min(150, ang[1])); // elbows only bend the natural way
     const [ax, ay] = vec(ang[0]);
     const ex = sx + ax * l1, ey = sy + ay * l1;
-    const [bx, by] = vec(ang[0] + ang[1]);
+    const [bx, by] = vec(ang[0] + bend);
     return {sx, sy, ex, ey, hx: ex + bx * l2, hy: ey + by * l2};
   };
-  const A = arms(action, t, idx);
+  type Limb = ReturnType<typeof limb>;
+  const mixLimb = (p: Limb, q: Limb, k: number): Limb => ({sx: p.sx, sy: p.sy, ex: lerp(p.ex, q.ex, k), ey: lerp(p.ey, q.ey, k), hx: lerp(p.hx, q.hx, k), hy: lerp(p.hy, q.hy, k)});
+  // two-bone reach: put the hand on a point (local units), elbow bending down and back like a real arm
+  const reach = (sx: number, sy: number, tx: number, ty: number, l1: number, l2: number): Limb => {
+    let dx = tx - sx, dy = ty - sy;
+    let d = Math.hypot(dx, dy);
+    const max = (l1 + l2) * 0.985;
+    if (d > max) { dx *= max / d; dy *= max / d; d = max; }
+    const base = Math.atan2(dy, dx);
+    const c = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
+    const th = Math.acos(c);
+    const e1 = [sx + Math.cos(base + th) * l1, sy + Math.sin(base + th) * l1];
+    const e2 = [sx + Math.cos(base - th) * l1, sy + Math.sin(base - th) * l1];
+    const e = e1[1] >= e2[1] ? e1 : e2; // the elbow hangs below the line to the hand
+    return {sx, sy, ex: e[0], ey: e[1], hx: sx + dx, hy: sy + dy};
+  };
+
   const shY = -262;
-  const fs = limb(dir * B.sh, shY, A.front, 70, 66);
-  const bs = limb(-dir * B.sh, shY, A.back, 70, 66);
-  const legA = action === 'walk' ? Math.sin(ph) * 28 : 4;
+  const posePair = (act: Action, tt: number) => {
+    const A = arms(act, tt, idx, held);
+    return {front: limb(dir * B.sh, shY, A.front, 70, 66), back: limb(-dir * B.sh, shY, A.back, 70, 66)};
+  };
+  let {front: fs, back: bs} = posePair(action, t);
+
+  // hands that touch things: draw on the easel, write on the desk, point at the nearest prop they face
+  if (!walking && (action === 'draw' || action === 'write' || action === 'point')) {
+    const want = action === 'draw' ? ['easel'] : action === 'write' ? ['desk'] : null;
+    const cands = targets
+      .filter((p) => (want ? want.includes(p.kind) : true))
+      .map((p) => ({p, dx: (p.x * worldW - x) * dir}))
+      .filter((c) => c.dx > 0 && c.dx < (want ? 520 : 1400))
+      .sort((m, n) => m.dx - n.dx);
+    if (cands.length) {
+      const px = cands[0].p.x * worldW;
+      let tx: number, ty: number;
+      if (action === 'draw') { tx = px - dir * 70 + Math.cos(t * 3) * 34; ty = groundY - 370 + Math.sin(t * 4.3) * 40; }
+      else if (action === 'write') { tx = px - dir * 90 + Math.sin(t * 9) * 12; ty = groundY - 168; }
+      else { tx = px; ty = groundY - 300; }
+      const lx = (tx - x) / sc, ly = (ty - groundY - bob) / sc;
+      fs = action === 'point'
+        ? (() => { const r = reach(dir * B.sh, shY, lx, ly, 70, 66); const d = Math.hypot(r.hx - r.sx, r.hy - r.sy) || 1; const k = 136 / d; return {...r, ex: r.sx + (r.hx - r.sx) * k * 0.51, ey: r.sy + (r.hy - r.sy) * k * 0.51, hx: r.sx + (r.hx - r.sx) * k, hy: r.sy + (r.hy - r.sy) * k}; })()
+        : reach(dir * B.sh, shY, lx, ly, 70, 66);
+      if (action === 'write') bs = reach(-dir * B.sh, shY, lx - dir * 40, ly + 4, 70, 66);
+    }
+  }
+  // blend out of a walk into the next pose over a quarter second, instead of snapping
+  if (!walking && fRaw >= walkEnd && fRaw < walkEnd + 8) {
+    const from = posePair('walk', walkEnd / fps);
+    const k = ease((fRaw - walkEnd) / 8);
+    fs = mixLimb(from.front, fs, k);
+    bs = mixLimb(from.back, bs, k);
+  }
+  const legA = action === 'walk' ? Math.sin(ph) * 18 : 3;
   const legs = [limb(dir * B.hip, -150, [legA, 0], 150, 0), limb(-dir * B.hip, -150, [-legA, 0], 150, 0)];
   const sleeve = L.outfit === 'jacket' ? L.shirt : L.shirt;
   const forearm = LONG_SLEEVES.includes(L.outfit) ? sleeve : skin;
@@ -272,7 +342,7 @@ export const Figure: React.FC<{a: Actor; idx: number; T: Theme; groundY: number;
       bubble = (
         <foreignObject x={x - 300} y={groundY - top * sc - 300 + bob} width={600} height={290}>
           <div style={{width: '100%', height: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center'}}>
-            <div style={{position: 'relative', background: '#fffdf8', border: `5px solid ${INK}`, borderRadius: 34, padding: '16px 28px', fontFamily: SANS, fontWeight: 600, fontSize: 36, lineHeight: 1.2, color: INK, maxWidth: 520, textAlign: 'center', transform: `scale(${k})`, transformOrigin: 'bottom center', opacity: clamp(k * 2)}}>
+            <div style={{position: 'relative', background: '#fffdf8', border: `5px solid ${INK}`, borderRadius: 34, padding: '16px 28px', fontFamily: T.sans, fontWeight: 600, fontSize: 36, lineHeight: 1.2, color: INK, maxWidth: 520, textAlign: 'center', transform: `scale(${k})`, transformOrigin: 'bottom center', opacity: clamp(k * 2)}}>
               {a.say}
               <div style={{position: 'absolute', left: '50%', bottom: -16, width: 26, height: 26, background: '#fffdf8', borderRight: `5px solid ${INK}`, borderBottom: `5px solid ${INK}`, transform: 'translateX(-50%) rotate(45deg)'}} />
             </div>

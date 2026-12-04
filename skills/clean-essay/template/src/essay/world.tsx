@@ -1,9 +1,11 @@
 // Animated scenes: simple characters on simple sets, with a moving camera.
 // World units: the world is 2880 wide and 1080 tall; the floor line is at y = 860.
-import React from 'react';
+import React, {useId} from 'react';
 import {AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Kicker, SANS, SERIF, Text, Theme, useLayout} from './ui';
 import {Figure} from './character';
+import {CaptionSlip, Ink, PALETTES, PaletteName} from './poster';
+import {posterScenery} from './scenery';
 import type {Actor} from './character';
 
 export const WORLD_W = 2880;
@@ -16,7 +18,7 @@ export type PropKind = 'desk' | 'easel' | 'bookcase' | 'press' | 'stack' | 'coun
 export type Prop = {kind: PropKind; x: number; to?: number; scale?: number; lift?: number; label?: string; items?: 'typewriter' | 'papers' | 'laptop' | 'color' | 'balloons'; flip?: boolean; front?: boolean}; // front: drawn in front of the characters (e.g. a counter someone stands behind)
 export type SetName = 'room' | 'studio' | 'shop' | 'street' | 'factory' | 'stage' | 'plain';
 export type Camera = 'still' | 'drift' | 'pan-left' | 'pan-right' | 'push-in' | 'pull-out' | {from: [number, number]; to: [number, number]};
-export type SetSceneData = {set: SetName; actors?: Actor[]; props?: Prop[]; camera?: Camera; caption?: string; title?: string; kicker?: string; sign?: string};
+export type SetSceneData = {set: SetName; actors?: Actor[]; props?: Prop[]; camera?: Camera; caption?: string; title?: string; kicker?: string; sign?: string; palette?: PaletteName; zoom?: number}; // zoom < 1 pulls the camera back for a wide vista // palette: Retro Poster ink set
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -122,7 +124,7 @@ const Backdrop: React.FC<{set: SetName; T: Theme; sign?: string}> = ({set, T, si
           {[0, 1].map((r) => [140, 1000, 1880].map((x, i) => <Shelf key={`${r}${i}`} x={x} y={430 + r * 200} w={820} seed={r * 50 + i * 13} />))}
           <g>
             <rect x={1240} y={90} width={400} height={110} rx={10} fill="#fffdf8" stroke={INK} strokeWidth={6} />
-            <text x={1440} y={168} textAnchor="middle" fontFamily={SERIF} fontSize={74} fill={T.accent}>{sign ?? 'Comics'}</text>
+            <text x={1440} y={168} textAnchor="middle" fontFamily={T.serif} fontSize={74} fill={T.accent}>{sign ?? 'Comics'}</text>
           </g>
           {base}
           {floor('#cbb89b')}
@@ -398,7 +400,7 @@ const PropView: React.FC<{p: Prop; T: Theme; dur: number}> = ({p, T, dur}) => {
           <line x1={-w / 2 + 30} y1={0} x2={-w / 2 + 50} y2={-200} stroke="#8a6446" strokeWidth={12} strokeLinecap="round" />
           <line x1={w / 2 - 30} y1={0} x2={w / 2 - 50} y2={-200} stroke="#8a6446" strokeWidth={12} strokeLinecap="round" />
           <rect x={-w / 2} y={-300} width={w} height={120} rx={10} fill="#fffdf8" stroke={INK} strokeWidth={6} />
-          <text x={0} y={-224} textAnchor="middle" fontFamily={SANS} fontWeight={600} fontSize={44} fill={INK}>{p.label ?? ''}</text>
+          <text x={0} y={-224} textAnchor="middle" fontFamily={T.sans} fontWeight={600} fontSize={44} fill={INK}>{p.label ?? ''}</text>
         </g>
       );
       break;
@@ -421,7 +423,7 @@ const PropView: React.FC<{p: Prop; T: Theme; dur: number}> = ({p, T, dur}) => {
       el = (
         <g transform={`translate(0 ${bounce})`}>
           <rect x={-260} y={-300} width={360} height={240} rx={10} fill="#fffdf8" stroke={INK} strokeWidth={6} />
-          <text x={-80} y={-165} textAnchor="middle" fontFamily={SERIF} fontSize={56} fill={T.accent}>{p.label ?? 'Comics'}</text>
+          <text x={-80} y={-165} textAnchor="middle" fontFamily={T.serif} fontSize={56} fill={T.accent}>{p.label ?? 'Comics'}</text>
           <path d="M 100 -230 L 200 -230 L 250 -150 L 250 -60 L 100 -60 Z" fill={T.accent} stroke={INK} strokeWidth={6} />
           <path d="M 120 -215 L 190 -215 L 228 -155 L 120 -155 Z" fill="#c9dbe6" stroke={INK} strokeWidth={4} />
           {/* driver */}
@@ -473,20 +475,71 @@ export const SetScene: React.FC<{s: SetSceneData; T: Theme; dur: number}> = ({s,
   const f = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const {u, pad} = useLayout();
+  const uid = useId().replace(/:/g, '');
   const base = height / WORLD_H;
   const k = interpolate(f, [0, dur], [0, 1], {easing: Easing.inOut(Easing.cubic)});
-  const {cx, cy, z} = camFor(s, k, width, base);
+  const camRaw = camFor(s, k, width, base);
+  // Retro Poster streets are framed wide, like a travel poster: small figures in a big vista with open sky for the title.
+  const zoomMul = s.zoom ?? (T.look === 'poster' && s.set === 'street' ? 0.66 : 1);
+  const z = camRaw.z * zoomMul;
   const sc = base * z;
-  const cyClamped = Math.max(height / (2 * sc), Math.min(WORLD_H - height / (2 * sc), cy));
+  const halfW = width / (2 * sc);
+  const cx = zoomMul < 1 ? Math.max(halfW - 1200, Math.min(WORLD_W + 1200 - halfW, camRaw.cx)) : camRaw.cx;
+  const cy = camRaw.cy;
+  const cyClamped = zoomMul < 1 ? GROUND + 230 - height / (2 * sc) : Math.max(height / (2 * sc), Math.min(WORLD_H - height / (2 * sc), cy));
   const cap = interpolate(f, [12, 30], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const poster = T.look === 'poster';
+  // camera transform for a layer at a given depth (1 = moves with the world, smaller = farther away)
+  const cam = (depth: number) => {
+    const pcx = WORLD_W / 2 + (cx - WORLD_W / 2) * depth;
+    return `translate(${width / 2} ${height / 2}) scale(${sc}) translate(${-pcx} ${-cyClamped})`;
+  };
+  const people = (
+    <>
+      {(s.props ?? []).filter((p) => !p.front).map((p, i) => <PropView key={i} p={p} T={T} dur={dur} />)}
+      {(s.actors ?? []).map((a, i) => <Figure key={i} a={a} idx={i} T={T} groundY={GROUND} worldW={WORLD_W} targets={(s.props ?? []).map((p) => ({kind: p.kind, x: p.to ?? p.x}))} />)}
+      {(s.props ?? []).filter((p) => p.front).map((p, i) => <PropView key={`f${i}`} p={p} T={T} dur={dur} />)}
+    </>
+  );
+  if (poster) {
+    const pal = s.palette ?? ({street: 'dusk', stage: 'dusk', factory: 'harbor', shop: 'dawn', studio: 'noon', room: 'noon'} as Record<string, PaletteName>)[s.set] ?? 'noon';
+    const P = PALETTES[pal];
+    const L = posterScenery(s.set, P, `s${uid}`, f, WORLD_W, GROUND);
+    const reg = (n: number): [number, number] => [(rnd(Math.floor(f / 2) + n) - 0.5) * 2.4, (rnd(Math.floor(f / 2) + n + 9) - 0.5) * 2];
+    const shift = (cx - WORLD_W / 2) * sc;
+    return (
+      <AbsoluteFill style={{background: P.sky}}>
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{position: 'absolute', inset: 0}}>
+          <defs>
+            <style>{`.plate${uid} * { fill: ${P.accent} !important; stroke: ${P.accent} !important; } .plate${uid} foreignObject, .plate${uid} text { display: none; }`}</style>
+          </defs>
+          <g transform={cam(0.2)}><Ink off={reg(1)}>{L.sky}</Ink></g>
+          {L.far && <g transform={cam(0.5)}><Ink off={reg(2)} ghost="1">{L.far}</Ink></g>}
+          {L.mid && <g transform={cam(0.78)}><Ink off={reg(3)} ghost="1">{L.mid}</Ink></g>}
+          <g transform={cam(1)}>
+            <Ink off={reg(4)}>{L.near}</Ink>
+            {/* pop art: an offset colour plate peeking out behind people and props */}
+            <g className={`plate${uid}`} transform="translate(9 7)">{people}</g>
+            {people}
+          </g>
+          {L.front && <Ink off={reg(5)}>{L.front(width, height, shift)}</Ink>}
+        </svg>
+        {(s.title || s.kicker) && (
+          <div style={{position: 'absolute', left: pad.side, top: pad.top * 0.62, display: 'flex', flexDirection: 'column', gap: 6 * u}}>
+            {s.kicker && <Kicker text={s.kicker} T={{...T, accent: P.near}} />}
+            {s.title && <Text text={s.title} T={{...T, text: P.near, plate: P.accent}} size={96} delay={6} stagger={2} lineHeight={1.02} maxWidth={1200} />}
+          </div>
+        )}
+        {s.caption && <CaptionSlip text={s.caption} T={T} plate={P.accent} delay={10} />}
+      </AbsoluteFill>
+    );
+  }
   return (
     <AbsoluteFill>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{position: 'absolute', inset: 0}}>
-        <g transform={`translate(${width / 2} ${height / 2}) scale(${sc}) translate(${-cx} ${-cyClamped})`}>
+        <g transform={cam(1)}>
           <Backdrop set={s.set} T={T} sign={s.sign} />
-          {(s.props ?? []).filter((p) => !p.front).map((p, i) => <PropView key={i} p={p} T={T} dur={dur} />)}
-          {(s.actors ?? []).map((a, i) => <Figure key={i} a={a} idx={i} T={T} groundY={GROUND} worldW={WORLD_W} />)}
-          {(s.props ?? []).filter((p) => p.front).map((p, i) => <PropView key={`f${i}`} p={p} T={T} dur={dur} />)}
+          {people}
         </g>
       </svg>
       {(s.title || s.kicker) && (
@@ -498,7 +551,7 @@ export const SetScene: React.FC<{s: SetSceneData; T: Theme; dur: number}> = ({s,
       {s.caption && (
         <div style={{position: 'absolute', left: pad.side, right: pad.side, bottom: pad.bottom * 0.55, display: 'flex', justifyContent: 'center', opacity: cap, transform: `translateY(${(1 - cap) * 14 * u}px)`}}>
           <div style={{background: 'rgba(255,253,248,0.94)', borderLeft: `${6 * u}px solid ${T.accent}`, padding: `${16 * u}px ${28 * u}px`, borderRadius: 4 * u, maxWidth: 1400 * u, boxShadow: '0 6px 24px rgba(0,0,0,0.12)'}}>
-            <Text text={s.caption} T={T} size={38} font={SANS} weight={500} delay={14} stagger={0.7} lineHeight={1.3} />
+            <Text text={s.caption} T={T} size={38} font={T.sans} weight={500} delay={14} stagger={0.7} lineHeight={1.3} />
           </div>
         </div>
       )}

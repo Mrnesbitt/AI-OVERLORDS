@@ -1,177 +1,229 @@
 ---
 name: clean-essay
-description: Makes animated explainer episodes and calm, elegant graphics for longer YouTube videos with Remotion. Animated scenes with simple characters (walking, talking, drawing, pointing, speech bubbles) on simple sets (room, studio, comic shop, street, print factory, stage) with a moving camera, mixed with clean cards (title, chapter, statement, definition, quote, image, list, stat, bar chart, timeline, compare, end), transitions between scenes and a TV-style channel logo. Also transparent lower thirds and per-scene clips for editors. Use for /clean-essay, or any ask for an animated explainer, a cartoon-style educational video, or minimal YouTube/documentary graphics. For the loud comic-book look use comic-essay; for a single comic page use comic-page.
+description: Makes narrated YouTube essay videos with Remotion in this channel's house style, the Retro Poster look (1950s type and colour, pop-art cards, travel-poster title cards) with real photos and comic covers that match what is said, a simple poster graphic or picture on every statement card, Title Case headlines, on-screen sources and a Sources end card, a viewer-comment "send" animation, the channel logo bug, a music bed and loudness at -14 LUFS; plus vertical 9:16 Shorts/TikTok clips cut from the finished video with big word-by-word captions. Also animated scenes with simple characters on sets, a calm clean look, transparent lower thirds and per-scene clips for editors. Use for /clean-essay, or any ask for a YouTube essay, explainer, video essay, Shorts/TikTok clips from a video, or minimal YouTube/documentary graphics. For the loud comic-book look use comic-essay; for a single comic page use comic-page.
 license: MIT
 ---
 
-# /clean-essay: elegant graphics for longer YouTube videos
+# /clean-essay: YouTube essays, Shorts and graphics in the channel's house style
 
-A quiet, editorial look for informative videos: Instrument Serif headings, Inter body text, off-white (`light`) or
-charcoal (`dark`) backgrounds, one muted accent (terracotta by default), thin rules, and slow fade-ups. Nothing
-bounces, spins or flashes, so viewers stay on what you're saying.
+One Remotion project (the user's "Essay Videos" folder, usually `~/Documents/Essay Videos`) holds everything. Each
+video or graphics pack is one script file in `src/videos/`. Remotion is free for individuals and companies of up to 3
+people.
 
-One Remotion project (the user's "Essay Videos" folder) holds everything. Each video or graphics pack is one script
-file in `src/videos/`. Remotion is free for individuals and companies of up to 3 people.
+**The house style below is the default for every new essay.** The user settled on it with "How to Get Into Comics"
+(December 2026). `reference/how-to-get-into-comics.ts` in this skill's folder is the complete script of that video:
+read it before writing a new one and follow its patterns (cue list timed to the voice, Title Case, art on statements,
+covers, sources). Only drop parts of the house style when the user asks.
 
 ## 0. Tools
 
 Node.js and ffmpeg live in `~/.local`. If `node` isn't found, prefix commands with
-`export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH";`. `${CLAUDE_SKILL_DIR}` is this skill's folder.
+`export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH";`. `${CLAUDE_SKILL_DIR}` is this skill's folder. Quote
+paths with spaces. In zsh write `${n}` (not `$n`) before a `:`.
 
 ## 1. Find or create the project (once)
 
-Look for an existing project (a folder with `src/essay/Essay.tsx` and the `clean-essay` example `direct-market` in
-`src/videos/`), usually `~/Documents/Essay Videos`. If there is none, ask where to keep it (suggest that path), then:
+Look for an existing project (a folder with `src/essay/Essay.tsx` and the example `direct-market` in `src/videos/`),
+usually `~/Documents/Essay Videos`. If there is none, ask where to keep it (suggest that path), then:
 
 ```bash
 cp -R "${CLAUDE_SKILL_DIR}/template" "<project>" && cd "<project>" && npm install
 ```
 
-## 2. Two ways to work. Ask which one they want.
+If the project exists but is missing newer template files (`src/essay/art.tsx`, `send.tsx`, `titlecase.ts`,
+`src/shorts/`, `scripts/make-shorts.mjs`, `qa-stills.mjs`, `transcribe.mjs`), copy them in from the template.
+Never overwrite the user's `src/videos/` files.
 
-**A. Graphics for your editor (most edited YouTube videos).** The user films or records and edits in Premiere,
-Resolve, Final Cut or CapCut. Make a "graphics pack" script with the cards they need (title, chapter cards, stats,
-quotes, charts, timelines, lower thirds) and render **each scene as its own clip** to drop into the timeline (step 5).
+## 2. The house style (default for every essay)
 
-**B. The whole video.** For narrated videos made of graphics and images: one script with every scene, timed to their
-voiceover, rendered as one MP4.
+The user's channel is **Simple But Complex** (site written as simplebutcomplex.com). Their logo is
+`public/logo-sbc.png` in the project; ask for it if it's missing. Every essay gets:
 
-Default format is `16:9`. Ask about theme (`light` or `dark`) and accent color once, then keep them the same across videos.
+1. **Retro Poster look**: `look: 'poster'`, `channel: 'Simple but Complex'`, `logo: 'logo-sbc.png'`, 16:9.
+2. **No people.** Don't use the animated cast or `set` scenes unless the user asks. Every visual is either a real
+   picture or a simple poster graphic.
+3. **A proper title open**, not the viewer comment: a hero `covers` card (`hero: true`) with the video title, a kicker
+   ("Simple but Complex") and a subtitle, with 3–4 covers popping in. Put 5 s of silence before the voice for it.
+4. **Viewer comment → `send` scene** when the episode answers a comment: a phone sends the comment over a globe to the
+   channel's screen (`lines`: the comment in ~4 short lines). It replaces the first chapter card, so chapters number
+   01, 02, 03 after it. Then a `comment` scene shows the comment itself, name and avatar blurred.
+5. **Title Case on every card headline**: wrap titles, statement texts, list titles and the end text in `TC()`
+   (`import {TC} from '../essay/titlecase';`). Kickers stay as they are.
+6. **Every statement card has a picture or a graphic**, like the Supergirl card: `image: {src, credit}` (a framed,
+   tilted picture on a colour plate) or `art: '<name>'` (a simple poster graphic on a dotted disc). Pick one that
+   matches the line literally. Graphics: `stack` (pile of comics), `tv` (season 10), `flag` (start), `mask` (issue #1),
+   `note` (editor's note), `trail` (breadcrumbs), `homework` (no homework), `historian` (scholar with scroll),
+   `dominoes` (chain reaction), `jar` (empty), `nested` (comics about comics), `newspaper` (the news), `rope`
+   (members only), `sleepy` (fatigue), `standing` (a book standing on its own), `compass` (direction), `heart`
+   (what you love), `spines` (bookshelf). If none fits, add a new one to `src/essay/art.tsx` in the same style
+   (cream disc, ink stroke, flat poster colours, a small pop-in and bob) rather than reusing a wrong one.
+7. **Pictures match what's being said, nothing generic.** Unsplash photos (see below) for real-life moments; for
+   comics, the real cover or a key panel (`covers` scene, fair use for commentary) from Wikipedia, credited
+   (`credit: 'Covers © Marvel Comics and DC Comics'`). No logos in photos; services and channels are written as plain
+   text, never as their logos.
+8. **Sources on screen**: every card that states a fact gets `source:` (publication and date). Reported claims keep
+   "reportedly" / "according to …" in the wording, theories stay framed as theories. End with a 10 s `sources` card
+   (all sources plus a note on covers/photos), and write `YouTube description - sources and credits.txt` next to the
+   user's files with full links, cover credits and photographer names. Mark any link you couldn't find `[add link]`.
+9. **Fact-check** every number, date and quote against the sources before rendering; tell the user what to click
+   through.
+10. **Audio at −14 LUFS** (true peak ≤ −1.5 dB). Normalise the voice track before rendering, then measure the final
+    MP4 and fix it with a two-pass `loudnorm` remux if needed (step 6).
+11. **A music bed** if the user wants one (step 8), delivered as its own file unless they ask for it mixed in.
+12. **Shorts**: after the main video, offer 3–4 vertical clips (step 7).
+
+The rest of the poster look, already built in: Oleo Script kickers, Alfa Slab One headlines on an offset colour
+plate, Jost body text, warm paper, coral, mustard, teal; Ben-Day dots, starbursts, sun rays; title/chapter/end cards
+as full-bleed travel posters; a squeegee `pull` between scenes and an `iris` into chapters; animation on twos.
 
 ## 3. Write the script: `src/videos/<slug>.ts`
 
+Start from `${CLAUDE_SKILL_DIR}/reference/how-to-get-into-comics.ts`. Its pattern:
+
+- **Timed to the voice**: transcribe each recorded part with `node scripts/transcribe.mjs public/<slug>/part1.mp3 …`
+  (Whisper, word timings into `part1.words.json`). Join the parts into `public/<slug>/vo.mp3` with ffmpeg: the
+  5 s silent title open, then each part with a 3 s gap for the chapter card, plus a tail for the end card. Each scene
+  is a cue `{at: P2(16.94), type: …}` (`P1`…`P4` turn a time inside a part into a time on the full track), and each
+  scene's `seconds` = next cue − this cue + the next transition's length (20 frames for a chapter `iris`, otherwise 16).
+- **One chapter per recorded part.**
+- Register the video in `src/videos/index.ts`, with `voiceover: '<slug>/vo.mp3'`.
+
 ```ts
 import type {Video} from '../essay/types';
-
 export const mySlug: Video = {
-  id: 'my-slug', title: 'Why comics come out on Wednesday',
-  format: '16:9', theme: 'light',        // accent: '#2f5d8a'
-  // voiceover: 'my-slug-vo.mp3', music: {src: 'bed.mp3', volume: 0.1},   (files in public/)
+  id: 'my-slug', title: 'Why Comics Come Out on Wednesday',
+  format: '16:9', theme: 'light', look: 'poster', channel: 'Simple but Complex', logo: 'logo-sbc.png',
+  voiceover: 'my-slug/vo.mp3',
   scenes: [ /* below */ ],
 };
 ```
 
-Register it in `src/videos/index.ts`. Every scene takes `seconds` (override the automatic timing). Text fields accept
-`*asterisks*` to color a word in the accent and underline it. Use highlights sparingly, one or two per scene.
+Text fields accept `*asterisks*` to colour a word in the accent and underline it (one or two per scene).
 
 | type | fields | notes |
 |---|---|---|
-| `title` | `title`, `kicker?`, `subtitle?` | opening card |
-| `chapter` | `title`, `number?`, `kicker?` | numbered automatically 01, 02... and sets the small chapter label shown on later scenes (`chapterLabel: false` hides it) |
-| `statement` | `text`, `kicker?`, `align?` | one key line, serif |
-| `definition` | `term`, `meaning`, `kind?` (noun...), `phonetic?` | dictionary-style card |
-| `quote` | `quote`, `who`, `role?`, `source?` | italic serif with attribution |
+| `covers` | `items[{src, label?, at?}]`, `title?`, `kicker?`, `subtitle?`, `caption?`, `credit?`, `source?`, `hero?` | real covers tilted on offset plates, popping in at `at` seconds; `hero: true` = the title open |
+| `send` | `title?`, `kicker?`, `lines?` | the viewer comment flying to the channel (house style item 4) |
+| `comment` | `text`, `note?`, `highlight?` | the recreated comment, name and avatar blurred |
+| `statement` | `text`, `kicker?`, `art?` or `image?{src, label?, credit?}`, `source?` | key line beside a graphic or picture (house style item 6) |
 | `image` | `src`, `layout?` (`full`, `framed`, `split`), `caption?`, `text?`, `credit?`, `pan?` | slow Ken Burns; `split` puts text left, image right |
-| `list` | `items[]`, `title?` | numbered rows that fade in one by one |
-| `stat` | `value`, `label`, `prefix?`, `suffix?`, `decimals?`, `commas?`, `source?` | number counts up; `commas: false` for years |
-| `bars` | `items[{label, value}]`, `title?`, `prefix?`, `suffix?`, `decimals?`, `highlight?`, `source?` | horizontal bar chart; `highlight` is the index to color |
+| `list` | `items[]`, `title?`, `times?`, `source?` | numbered rows; `times` = seconds in when each appears (sync to the voice) |
+| `sources` | `title?`, `items[]`, `note?` | the end Sources card |
+| `title` | `title`, `kicker?`, `subtitle?` | plain opening card (the house style uses a hero `covers` instead) |
+| `chapter` | `title`, `number?`, `kicker?` | numbered automatically; sets the small chapter label on later scenes |
+| `definition` | `term`, `meaning`, `kind?`, `phonetic?` | dictionary-style card |
+| `quote` | `quote`, `who`, `role?`, `source?` | italic serif with attribution |
+| `stat` | `value`, `label`, `prefix?`, `suffix?`, `decimals?`, `commas?`, `source?` | number counts up |
+| `bars` | `items[{label, value}]`, `title?`, `prefix?`, `suffix?`, `highlight?`, `source?` | horizontal bar chart |
 | `timeline` | `events[{year, text}]`, `title?` | 2 to 5 events |
-| `compare` | `left{label, text?, src?}`, `right{...}`, `title?` | two columns with a thin divider |
-| `lowerthird` | `name`, `title?` | name tag, bottom left; use in a `transparent: true` video |
-| `end` | `text`, `cta?` | closing card |
+| `compare` | `left{label, text?, src?}`, `right{...}`, `title?` | two columns |
+| `lowerthird` | `name`, `title?` | name tag; use in a `transparent: true` video |
+| `end` | `text`, `cta?` | closing card ("Next video: …") |
 
-### Animated scenes (`set`): make the video feel like a show
+Writing rules: one idea per card and short lines, since the voiceover carries the detail. Never invent quotes or
+data; label placeholder numbers (`source: 'Illustrative example'`). Use only images the user owns, Unsplash photos,
+or covers/key panels for commentary.
 
-The user wants videos that feel like stumbling on a TV channel: movement on screen, simple characters, a camera
-that moves, transitions between scenes. Build most of an episode from `set` scenes and use cards for chapter breaks,
-definitions, lists and numbers. Give the video `channel: 'Comics 101'` (or the user's channel name) for the corner
-logo, and a default `transition`.
+### Animated scenes and the cast (only when asked)
 
-```ts
-{type: 'set', set: 'studio', camera: 'push-in', transition: 'wipe',
-  kicker: 'Comics 101', title: 'Optional title box, top left',
-  caption: 'Narration caption at the bottom, with *highlights*.',
-  actors: [{x: 0.44, look: {shirt: '#5b8aa6', hair: 'curly'}, action: 'draw', facing: 'right', say: 'Speech bubble!', sayAt: 1}],
-  props: [{kind: 'easel', x: 0.53}, {kind: 'lamp', x: 0.36}]}
-```
+`set` scenes put simple characters on designed sets (`room`, `studio`, `shop`, `street`, `factory`, `stage`, `plain`)
+with a moving camera: `{type: 'set', set: 'studio', camera: 'push-in', caption: '…', actors: [{x: 0.44, look:
+CAST.host, action: 'draw', facing: 'right'}], props: [{kind: 'easel', x: 0.53}]}`. Actions: `idle`, `talk`, `wave`,
+`point`, `write`, `draw`, `think`, `read`, `cheer`; props: `desk`, `easel`, `page`, `bookcase`, `press`, `stack`,
+`counter`, `plant`, `lamp`, `sign`, `boxes`, `truck`; cameras: `drift`, `push-in`, `pull-out`, `pan-left`,
+`pan-right`, `still`. The cast is in `src/essay/cast.ts` (import with the `.ts` extension); it is predominantly Black,
+with other people of color; keep it that way. One person per scene, two at most; place people facing what they use,
+within about 0.18 of it, and keep speech bubbles away from titles. The template also has three.js and rapier for
+deterministic 3D/physics (step the simulation from the frame number, render with `--gl=angle`).
 
-- **set**: `room` (windows, framed pages), `studio` (pinned-up pages), `shop` (comic shelves, `sign` text),
-  `street` (buildings, drifting clouds, road), `factory` (big windows, safety stripes), `stage` (spotlight on the theme
-  background), `plain`.
-- **x positions** run 0 to 1 across a wide set (about 1.5 screens wide). Keep a scene's people and props within about
-  0.25 of each other so the camera can frame them; the camera centers on them automatically.
-- **actors**: `x`, `to` (walks there, starting at `walkAt` seconds), `action` (`idle`, `talk`, `wave`, `point`, `write`,
-  `draw`, `think`, `read`, `cheer`), `facing`, `say` and `sayAt` (speech bubble), `scale`, `look`.
-- **The cast** lives in `src/essay/cast.ts` (`CAST.host`, `writer`, `penciller`, `inker`, `colorist`, `printer`,
-  `reader`, `shopkeeper`, `regular`). Import it in video files as `import {CAST} from '../essay/cast.ts';` (keep the
-  `.ts` so the clip script can read the file) and use `look: CAST.host`. **The cast is predominantly Black, with other
-  people of color**; keep it that way when adding characters (add them to `cast.ts` so they look the same everywhere).
-  Make each new character distinct: vary `skin` (`deep`, `dark`, `brown`, `medium`, `caramel`, `tan`, `light`, or a
-  hex), `hair` (`fade`, `afro`, `puffs`, `locs`, `braids`, `curly`, `bob`, `bun`, `headwrap` + `wrap` color, `bald`,
-  `short`, `long`, `cap`, `none`), `build` (`slim`, `average`, `broad`, `round`), `head` (`round`, `oval`, `square`),
-  `outfit` (`tee`, `hoodie`, `jacket`, `sweater`, `overalls`, `dress`, `apron`) with `shirt`, `shirt2`, `pants`,
-  `shoes`, and extras `beard`, `glasses`, `earrings`.
-
-### Check for visual mistakes before rendering
-
-Always render stills from the start, middle and end of every scene (`node scripts/ranges.mts` gives the frame
-ranges) and look at them as contact sheets before the final render. Look for: things drawn outside where they belong,
-text cut off or overlapping, speech bubbles leaving the frame, a character's hands not reaching what they use, props
-that don't match the caption (a colorist should color: easel `items: 'color'`; a letterer's page should get balloons:
-page `items: 'balloons'`), characters changing looks between scenes, and feet or limbs poking out from behind props.
-- **props**: `desk` (`items: 'typewriter'|'papers'|'laptop'`), `easel` (draws a page of panels over the scene;
-  `items: 'color'` fills it with color instead), `page` (`items: 'balloons'` pops lettering onto it),
-  `bookcase`, `press` (rollers spin, pages stack up), `stack`, `counter` (`front: true` so someone stands behind it),
-  `plant` (sways), `lamp`, `page` (`lift` to hang it on the wall), `sign` (`label`), `boxes`, `truck` (`to` drives it
-  across, `label`). Props take `x`, `scale`, `flip`, `lift` and `front`.
-- **camera**: `drift` (default, slow), `push-in`, `pull-out`, `pan-left`, `pan-right`, `still`, or
-  `{from: [x, zoom], to: [x, zoom]}` to follow something, like a moving truck.
-- **transition** (per scene, how it comes in; or set a default on the video): `fade`, `slide`, `whip` (fast slide),
-  `wipe`, `clock`, `none` (hard cut). Wipes suit chapter cards, whips suit quick "meanwhile" cuts.
-- Write the action so it shows what the caption says: a writer typing, an artist at the easel, a truck driving to the
-  shop. Use one speech bubble per scene at most, a few words long. Mix in real Unsplash photos as "in real life" cutaways.
-
-Writing rules: one idea per card and short lines, since the voiceover carries the detail. Check every fact and
-number, and put a `source` on stats, charts and quotes. Never invent quotes or data. If an example needs placeholder
-numbers, label them (`source: 'Illustrative example'`). Use only images the user owns or has the rights to.
-
-With a voiceover, set each scene's `seconds` so the scenes add up to the narration (read the length with
-`ffmpeg -i file.mp3 2>&1 | grep Duration`). For subtitles from a recording, see the `remotion-captions` skill.
-
-## 4. Preview
-
-Run `npm run studio` in the background (http://localhost:3000) and open it in the browser so the user can scrub, or
-check stills: `npx remotion still src/index.ts <id> out/check.png --frame=<n> --scale=0.4`.
-
-## 5. Render
-
-Whole video:
+## 4. Check every scene for visual mistakes before rendering
 
 ```bash
-npx remotion render src/index.ts <id> out/<id>.mp4
+node scripts/ranges.mts src/videos/<slug>.ts > out/ranges.txt
+node scripts/qa-stills.mjs <id> out/ranges.txt            # or a comma list of scene numbers: … out/ranges.txt 3,7,12
 ```
 
-**Each scene as its own clip** (way A), named in order (`01-title.mp4`, `02-chapter.mp4`...) in `out/<id>/`:
+This renders the start, middle and end of every scene into contact sheets `out/qa/sheet-NN.png`. Read every sheet and
+fix: text cut off or overlapping (covers over titles, credits hidden behind images), anything off the edge, graphics
+spilling out of their disc, wrong or generic pictures, logos in photos, missing Title Case, missing sources. Re-check
+only the scenes you changed. Show the user style frames of the first chapter before rendering everything.
+
+## 5. Preview
+
+`npm run studio` in the background (http://localhost:3000), or a single still:
+`npx remotion still src/index.ts <id> out/check.png --frame=<n> --scale=0.4`.
+
+## 6. Render and loudness
 
 ```bash
-sh scripts/clips.sh src/videos/<slug>.ts
+npx remotion render src/index.ts <id> out/<id>.mp4        # long: run in the background
+ffmpeg -i out/<id>.mp4 -vn -af loudnorm=I=-14:TP=-1.5:print_format=json -f null -    # measure
 ```
 
-`node scripts/ranges.mts src/videos/<slug>.ts` prints the frame ranges if you only need one clip
-(`npx remotion render src/index.ts <id> out/clip.mp4 --frames=<start>-<end>`). The script imports the video file
-directly, so keep `import type` at the top of video files. For a video with `transparent: true` (lower thirds), the
-clips come out as ProRes 4444 `.mov` with transparency. The whole video renders transparent the same way:
+If it isn't −14 ±0.5 LUFS, remux with a second `loudnorm` pass using the measured values (`measured_I`, `measured_TP`,
+`measured_LRA`, `measured_thresh`, `offset`, `linear=true`), `-c:v copy -c:a aac -b:a 320k`, then measure again.
+Copy the final file next to the user's recordings as `<Title>.mp4`. Report length, size, the measured loudness, and
+that the audio was checked by measurement, not by listening.
 
-```bash
-npx remotion render src/index.ts <id> out/<id>.mov --codec=prores --prores-profile=4444 --pixel-format=yuva444p10le --image-format=png
-```
+Editors' extras: each scene as its own clip with `sh scripts/clips.sh src/videos/<slug>.ts` (into `out/<id>/`);
+`transparent: true` videos render as ProRes 4444 `.mov` with `--codec=prores --prores-profile=4444
+--pixel-format=yuva444p10le --image-format=png`.
 
-Tell the user where the files are and, for `.mov` overlays, to place them on a track above their footage.
+## 7. Shorts / TikTok clips (9:16)
+
+The house format for Shorts: a 1080×1920 frame with the channel logo and name, a Title Case headline on top (Alfa
+Slab One, cream with a coral offset shadow), the 16:9 scene in the middle in an ink-bordered frame on a coral plate
+over a blurred copy of itself, big word-by-word captions below (Jost 800, uppercase, the current word in gold), and a
+"▶ Full video on the channel" badge for the last 3 s. Captions and badges stay clear of the bottom 22% and the right
+edge, where the apps put their buttons.
+
+1. Pick 3–4 moments that stand alone, 25–60 s each, starting and ending on whole sentences (a clear tip, a strong
+   claim with its caveat, a useful list). Keep the framing honest: a clip with a reported claim keeps the
+   "according to" and the caveat that follows it. Write a Title Case headline for each.
+2. Copy the finished video to `public/shorts-src.mp4` (or `<slug>-src.mp4`).
+3. Write `src/shorts/<slug>.shorts.json` (see `${CLAUDE_SKILL_DIR}/reference/example.shorts.json`): `src`, `voice`
+   (the voice track), `words` (each part's `.words.json` with its `offset` on the full video), `channel`, `logo`,
+   `fix` (transcription typos to correct in captions), and `clips` with rough `from`/`to` seconds.
+4. `node scripts/make-shorts.mjs`. It snaps every cut to a real pause in the voice (Whisper's word times drift by up
+   to ~0.3 s, so never cut on them) and lines the captions up with the measured speech. Read its output: each clip
+   must start on the first word of a sentence and end on the last.
+5. Check a few stills (`npx remotion still src/index.ts <clip-id> … --scale=0.4`), then render each clip:
+   `npx remotion render src/index.ts <clip-id> out/shorts/<clip-id>.mp4`.
+6. Measure loudness (about −14 LUFS) and check the first and last 0.25 s of audio are quiet (no clipped words).
+   Copy them into a `Shorts/` folder next to the user's files, named `1 - <Headline>.mp4` …, and show it in Finder.
+
+## 8. Music bed (optional)
+
+Music is made in code with the animation-studio plugin's engine (no samples, no copyright claims). The house bed is
+jazzy lo-fi at 84 BPM in F: a music-box hook on the title, a rising marimba run and a chime on the `send`
+animation, its own chord loop per chapter (brushed lo-fi drums, e-piano chords, soft bass, warm pad, drums dropping
+out every so often), a music-box sting and soft cymbal on each chapter card, and the hook again on the end card,
+fading over the last 6 s. `${CLAUDE_SKILL_DIR}/reference/music-bed-song.js` is the complete recipe.
+
+1. Scaffold a music project inside the Essay Videos folder with the animation-studio skill's
+   `scripts/new-project.js <project>/<slug>-music --format 16:9` (its folder is the animation-studio skill's base
+   directory).
+2. Copy the reference `song.js` in and change only the timeline at the top: the frame where the `send` scene starts,
+   each chapter card's frame, the end card, the Sources card and the total frames (all from `out/ranges.txt`).
+3. `STEMS=1 LUFS=-14 node song.js`, then measure: section RMS with `astats`, stems balanced within ~1 dB of each other
+   for drums, bass and keys, and a spectrogram (`showspectrumpic`) to confirm the stings and runs land.
+4. Deliver `<Title> - music.wav` and `.mp3` next to the user's files, at −14 LUFS, and tell them to sit it about
+   18–22 dB under the voice if they mix it themselves.
 
 ## Free photos from Unsplash
 
-When a scene needs a photo the user doesn't have, use the Unsplash connector (its tools include `search_photos` and
-`download_asset`; they may need loading first).
+Use the Unsplash connector (`search_photos`, `download_asset`; load them first if they're deferred).
 
 1. Search with a short, focused query, one visual idea per search, `plus: "none"` (Unsplash+ photos are paid), and an
-   `orientation` that fits the scene (`landscape` for 16:9 full-screen images, `portrait` for 9:16).
-2. Pick photos that fit the calm, informative tone. Avoid photos where a recognizable person, logo or someone else's
-   comic art is the main subject. Show the user the choices (photographer and a short description) if more than one fits.
-3. Call `download_asset` with the photo's `id`. Download only from the URL it returns (never from the search
-   result's `urls`), into the project's `public/` folder:
-   `curl -sSL "<download url>&w=2400" -o public/unsplash-<photo id>.jpg` (2400px wide is plenty for 1080p and renders faster)
-4. Use it as the scene's `src` and credit the photographer: `credit: 'Photo by <Name> on Unsplash'`.
+   `orientation` that fits the scene (`landscape` for 16:9).
+2. Pick photos that show exactly what the line says. Avoid a recognizable person, a logo, or someone else's comic art
+   as the main subject.
+3. Call `download_asset` with the photo's `id`. Download only from the URL it returns (never from the search result's
+   `urls`): `curl -sSL "<download url>&w=2400" -o public/unsplash-<photo id>.jpg`.
+4. Credit the photographer: `credit: 'Photo by <Name> on Unsplash'`, and list them in the description file.
 
-Unsplash photos are free to use, including in monetized videos, with no permission needed. Credit is appreciated
-rather than required, but always add it. If the connector says the account's email isn't confirmed, tell the user to
-confirm it from Unsplash's email, then try again. Until then, ask them for their own images.
+If the connector says the account's email isn't confirmed, tell the user to confirm it from Unsplash's email.
+
+Covers and key panels: fetch from Wikipedia with the `imageinfo` API (`iiurlwidth`), which serves fair-use images at
+about 256 px wide; keep them small on screen. Strip any `?query` from the saved filename. The API rate-limits (HTTP
+429): wait and retry.

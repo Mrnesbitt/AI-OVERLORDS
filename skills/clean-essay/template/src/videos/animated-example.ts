@@ -7,6 +7,7 @@ export const howComicsAreMadeAnimated: Video = {
   title: 'How a Comic Gets Made',
   format: '16:9',
   theme: 'light',
+  look: 'poster',
   channel: 'Comics 101',
   transition: 'fade',
   scenes: [
