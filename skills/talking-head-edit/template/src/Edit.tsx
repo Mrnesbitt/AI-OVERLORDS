@@ -1,4 +1,4 @@
-// Talking-head edit: jump cuts with alternating punch-ins, a cream flash on each chapter cut, and overlays timed to
+// Talking-head edit: jump cuts with alternating punch-ins, (optional) a cream flash on each chapter cut, and overlays timed to
 // the words (name/topic tags, punchy pop words, comic covers sliding in with stamps, a stat card, an end card).
 // Everything is driven by src/edit.json (what the editor writes) and src/timeline.json (written by cut.mjs).
 import React from 'react';
@@ -14,7 +14,7 @@ import EDIT from './edit.json';
 const { fontFamily: BANG } = loadBangers();
 const { fontFamily: MONT } = loadMont('normal', { weights: ['600', '800'] });
 
-const C = { red: '#e3262f', cream: '#f6eedc', ink: '#141414', green: '#4fd06a', gold: '#ffcf3a', ...(EDIT as any).colors };
+const C = { red: '#b8483c', cream: '#efe3c8', ink: '#231c16', green: '#8fae7f', gold: '#d6a64c', ...(EDIT as any).colors }; // muted palette the user prefers
 const color = (c?: string) => (c && (C as any)[c]) || c || C.cream;
 
 type Seg = { id: string; in: number; out: number; from: number; frames: number; chapter?: string; zoom?: number };
@@ -157,7 +157,7 @@ export const Edit: React.FC = () => (
     {SEGS.map((s, i) => (
       <Sequence key={s.id} from={s.from} durationInFrames={s.frames}>
         <Clip s={s} zoom={zoomFor(s, i)} />
-        {i > 0 && s.chapter && <Flash />}
+        {i > 0 && s.chapter && (EDIT as any).flash && <Flash />}
       </Sequence>
     ))}
     {((EDIT as any).overlays as Overlay[]).map((o, i) => {
